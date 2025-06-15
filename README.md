@@ -74,3 +74,12 @@ export default {
 
 - [dependencies vs devDependencies](https://github.com/electron-vite/vite-plugin-electron-renderer#dependencies-vs-devdependencies)
 - [C/C++ addons, Node.js modules - Pre-Bundling](https://github.com/electron-vite/vite-plugin-electron-renderer#dependency-pre-bundling)
+
+## Best Practice: Dependency Management & Theme Compatibility
+
+- Use **npm** as the only package manager. Avoid yarn v1 and pnpm to prevent compatibility issues.
+- Tailwind CSS v3 (e.g., 3.4.0) is recommended. With npm, all darkMode: 'class' theme switching and Tailwind styles work 100% reliably.
+- Avoid yarn v1 and pnpm to prevent CLI, dependency, and node_modules structure issues.
+- If you encounter problems with theme switching, missing styles, or build failures, first check your Tailwind version and package manager.
+
+> Summary: Tailwind v3 + npm is the proven best practice for the commando-react project. All contributors should strictly follow this guideline.
