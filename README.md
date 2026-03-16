@@ -1,85 +1,56 @@
 # Commando
 
-[![awesome-vite](https://awesome.re/mentioned-badge.svg)](https://github.com/vitejs/awesome-vite)
-![GitHub stars](https://img.shields.io/github/stars/caoxiemeihao/vite-react-electron?color=fa6470)
-![GitHub issues](https://img.shields.io/github/issues/caoxiemeihao/vite-react-electron?color=d8b22d)
-![GitHub license](https://img.shields.io/github/license/caoxiemeihao/vite-react-electron)
-[![Required Node.JS >= 14.18.0 || >=16.0.0](https://img.shields.io/static/v1?label=node&message=14.18.0%20||%20%3E=16.0.0&logo=node.js&color=3f893e)](https://nodejs.org/about/releases)
+A Total Commander alternative built with **Tauri v2 + React + Vite**, organized as a **pnpm + Turborepo** monorepo.
 
-English | [简体中文](README.zh-CN.md)
+## Monorepo Structure
 
-## 👀 Overview
+```
+commando/
+├── apps/
+│   └── desktop/            Tauri desktop application
+│       ├── src/            React frontend
+│       ├── src-tauri/      Rust backend
+│       └── package.json
+├── packages/
+│   └── ui/                 Shared UI components
+│       ├── src/
+│       └── package.json
+├── site/                   GitHub Pages project site
+│   ├── src/
+│   └── package.json
+├── pnpm-workspace.yaml
+├── turbo.json
+└── package.json
+```
 
-📦 Ready out of the box
-🎯 Based on the official [template-react-ts](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts), project structure will be familiar to you
-🌱 Easily extendable and customizable
-💪 Supports Node.js API in the renderer process
-🔩 Supports C/C++ native addons
-🐞 Debugger configuration included
-🖥 Easy to implement multiple windows
+## Prerequisites
 
-## 🛫 Quick start
+- [Node.js](https://nodejs.org/) >= 18
+- [pnpm](https://pnpm.io/) >= 10
+- [Rust](https://www.rust-lang.org/tools/install) >= 1.77
+- Platform-specific Tauri dependencies: [Tauri Prerequisites](https://v2.tauri.app/start/prerequisites/)
+
+## Quick Start
 
 ```sh
-npm create electron-vite
+pnpm install
+pnpm dev
 ```
 
-![electron-vite-react.gif](/public/electron-vite-react.gif)
+## Packages
 
-## 🐞 Debug
+| Package | Description |
+|---------|-------------|
+| `@commando/desktop` | Tauri desktop file manager |
+| `@commando/ui` | Shared UI components (SplitterLayout, ResizableTable, DeviceBar, PathBreadcrumb, ThemeSwitcher) |
+| `@commando/site` | GitHub Pages project site |
 
-![electron-vite-react-debug.gif](/public/electron-vite-react-debug.gif)
+## Scripts
 
-## 📂 Directory structure
-
-Familiar React application structure, just with `electron` folder on the top :wink:
-*Files in this folder will be separated from your React application and built into `dist-electron`*
-
-```tree
-├── electron                                 Electron-related code
-│   ├── main                                 Main-process source code
-│   └── preload                              Preload-scripts source code
-│
-├── release                                  Generated after production build, contains executables
-│   └── {version}
-│       ├── {os}-{os_arch}                   Contains unpacked application executable
-│       └── {app_name}_{version}.{ext}       Installer for the application
-│
-├── public                                   Static assets
-└── src                                      Renderer source code, your React application
-```
-
-## 🚨 Be aware
-
-This template integrates Node.js API to the renderer process by default. If you want to follow **Electron Security Concerns** you might want to disable this feature. You will have to expose needed API by yourself.
-
-To get started, remove the option as shown below. This will [modify the Vite configuration and disable this feature](https://github.com/electron-vite/vite-plugin-electron-renderer#config-presets-opinionated).
-
-```diff
-# vite.config.ts
-
-export default {
-  plugins: [
-    ...
--   // Use Node.js API in the Renderer-process
--   renderer({
--     nodeIntegration: true,
--   }),
-    ...
-  ],
-}
-```
-
-## ❔ FAQ
-
-- [dependencies vs devDependencies](https://github.com/electron-vite/vite-plugin-electron-renderer#dependencies-vs-devdependencies)
-- [C/C++ addons, Node.js modules - Pre-Bundling](https://github.com/electron-vite/vite-plugin-electron-renderer#dependency-pre-bundling)
-
-## Best Practice: Dependency Management & Theme Compatibility
-
-- Use **npm** as the only package manager. Avoid yarn v1 and pnpm to prevent compatibility issues.
-- Tailwind CSS v3 (e.g., 3.4.0) is recommended. With npm, all darkMode: 'class' theme switching and Tailwind styles work 100% reliably.
-- Avoid yarn v1 and pnpm to prevent CLI, dependency, and node_modules structure issues.
-- If you encounter problems with theme switching, missing styles, or build failures, first check your Tailwind version and package manager.
-
-> Summary: Tailwind v3 + npm is the proven best practice for the commando-react project. All contributors should strictly follow this guideline.
+| Script | Description |
+|--------|-------------|
+| `pnpm dev` | Start all dev servers (Turborepo) |
+| `pnpm build` | Build all packages |
+| `pnpm test` | Run all tests |
+| `pnpm --filter @commando/desktop dev` | Dev desktop app only |
+| `pnpm --filter @commando/site dev` | Dev site only |

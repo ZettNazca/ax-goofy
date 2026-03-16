@@ -7,7 +7,7 @@
 ---
 
 ## 背景
-本项目为基于 React、Vite、Electron、Radix UI、Tailwind CSS、Redux、Playwright 的现代文件管理器。现决定全面移除 Ant Design，采用 Radix UI 组件库，保留 Tailwind CSS 作为全局布局与细节样式工具，实现高一致性、高灵活性的主题与 UI 体系。
+本项目为基于 React、Vite、Tauri、Radix UI、Tailwind CSS、Redux、Playwright 的现代文件管理器。现决定全面移除 Ant Design，采用 Radix UI 组件库，保留 Tailwind CSS 作为全局布局与细节样式工具，实现高一致性、高灵活性的主题与 UI 体系。
 
 ## 目标
 - 主题切换后，所有 UI 组件（Radix、Tailwind、表格、菜单等）同步响应主题变化，无局部样式残留或错乱。

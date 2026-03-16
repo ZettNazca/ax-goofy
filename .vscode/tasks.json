@@ -1,29 +1,21 @@
 {
-  // See https://go.microsoft.com/fwlink/?LinkId=733558 
-  // for the documentation about the tasks.json format
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Before Debug",
+      "label": "ui:dev",
       "type": "shell",
-      "command": "node .vscode/.debug.script.mjs",
       "isBackground": true,
+      "command": "npm",
+      "args": ["run", "dev:fe"],
       "problemMatcher": {
-        "owner": "typescript",
-        "fileLocation": "relative",
+        "owner": "custom",
         "pattern": {
-          // TODO: correct "regexp"
-          "regexp": "^([a-zA-Z]\\:\/?([\\w\\-]\/?)+\\.\\w+):(\\d+):(\\d+): (ERROR|WARNING)\\: (.*)$",
-          "file": 1,
-          "line": 3,
-          "column": 4,
-          "code": 5,
-          "message": 6
+          "regexp": "^$"
         },
         "background": {
           "activeOnStart": true,
-          "beginsPattern": "^.*VITE v.*  ready in \\d* ms.*$",
-          "endsPattern": "^.*\\[startup\\] Electron App.*$"
+          "beginsPattern": ".",
+          "endsPattern": "ready in"
         }
       }
     }
