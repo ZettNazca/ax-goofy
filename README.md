@@ -2,76 +2,57 @@
 
 > **E**xplorasa — **Y**et **A**nother **T**otal **C**ommander
 
-跨平台双窗格文件管理器，致力于复刻 [Total Commander](https://www.ghisler.com/) 的高效操作体验。基于 **Tauri v2 + React + Vite** 构建，以 **pnpm + Turborepo** monorepo 组织。
+跨平台双窗格文件管理器。**Tauri v2 + Vite + React**。
+
+| 区域 | 说明 |
+|------|------|
+| **`apps/desktop`** | 唯一 Tauri 应用：`src/` React，`src-tauri/` Rust。脚本与 [Tauri + Vite](https://v2.tauri.app/start/create-project/) 一致：`dev`/`build` 给 Vite，`tauri:dev`/`tauri:build` 给 Tauri。 |
+| **`packages/ui`** | workspace 共享组件。 |
+| **`site/`** | GitHub Pages 文档站（独立 Vite）。 |
+
+边界：**`docs/architecture/monorepo-boundaries.md`**
 
 简体中文 | [English](README.en.md)
 
 ## RFC 与协作
 
 - 功能规格：`docs/rfc/`（索引见 `docs/rfc/000-roadmap.md`）
-- 进度总览：`ROADMAP.md` · 当前任务：`TASK_TRACKING.md`
-- **AI / Cursor**：RFC 工作流技能与代理说明见 [AGENTS.md](AGENTS.md)
+- 进度：`ROADMAP.md` · `TASK_TRACKING.md`
+- **AI / Cursor**：[AGENTS.md](AGENTS.md)
 
-## Monorepo 结构
+## 目录
 
 ```
 explorasa/
-├── apps/
-│   └── desktop/            Tauri 桌面应用
-│       ├── src/            React 前端
-│       ├── src-tauri/      Rust 后端
-│       └── package.json
-├── packages/
-│   └── ui/                 共享 UI 组件
-│       ├── src/
-│       └── package.json
-├── site/                   GitHub Pages 项目站点
-│   ├── src/
-│   └── package.json
-├── dev.config.yaml         @systembug/pangu 开发入口（pnpm dev）
+├── apps/desktop/       Tauri + Vite + React
+├── packages/ui/        共享组件
+├── site/               GitHub Pages 站点
+├── dev.config.yaml     pangu（pnpm dev）
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json
 ```
 
-## 环境要求
+## 环境
 
-- [Node.js](https://nodejs.org/) >= 18
-- [pnpm](https://pnpm.io/) >= 10
-- [Rust](https://www.rust-lang.org/tools/install) >= 1.77
-- Tauri 平台依赖: [Tauri 环境配置](https://v2.tauri.app/start/prerequisites/)
+- Node ≥ 18 · pnpm ≥ 10 · Rust ≥ 1.77 · [Tauri 前置](https://v2.tauri.app/start/prerequisites/)
 
-## 快速开始
-
-开发入口使用 [**@systembug/pangu**](https://www.npmjs.com/package/@systembug/pangu)（交互式菜单，配置见根目录 **`dev.config.yaml`**）。npm 上包名为 **小写** `@systembug/pangu`；与排版库 `pangu`（盘古之白）不是同一个包。
+## 命令
 
 ```sh
 pnpm install
-pnpm dev                    # 出现菜单：选「桌面应用」或「项目站点」，只启动一项
-pnpm run dev -- desktop     # 无菜单，直接启动桌面（等价于 pnpm desktop）
-pnpm desktop                # 同上，直接启动 Tauri
+pnpm dev              # @systembug/pangu：选「桌面」或「站点」
+pnpm desktop          # 直接：tauri dev（不经 pangu）
+pnpm site:dev         # 仅站点
+pnpm site:build       # 构建站点（GH Pages）
+pnpm build            # turbo：各包 build（desktop 为 vite build）
+pnpm test
+pnpm lint
+pnpm desktop:build    # tauri build 打桌面安装包
 ```
 
-桌面 Vite 地址：`http://localhost:1420`（与 `apps/desktop/src-tauri/tauri.conf.json` 的 `devUrl` 一致）。不要用 `pnpm exec turbo dev` 日常并行起多个 dev，易抢端口。
+**注意**：不要在 `apps/desktop` 里单独跑 `pnpm dev` 当完整桌面——那只启动 **Vite**。完整桌面请 **`pnpm run tauri:dev`** 或仓库根 **`pnpm desktop`** / **`pnpm dev` 选桌面**。
 
-## 包说明
+### 桌面开发端口占用
 
-| 包 | 说明 |
-|---|------|
-| `@explorasa/desktop` | Tauri 桌面文件管理器 |
-| `@explorasa/ui` | 共享 UI 组件 (SplitterLayout, ResizableTable, DeviceBar, PathBreadcrumb, ThemeSwitcher) |
-| `@explorasa/site` | GitHub Pages 项目站点 |
-
-## 常用命令
-
-| 命令 | 说明 |
-|------|------|
-| `pnpm dev` | **@systembug/pangu**：交互选包后只起一个 `pnpm --filter … dev` |
-| `pnpm desktop` | 直接启动桌面：`tauri dev`（不经菜单） |
-| `pnpm site:dev` | **仅** GitHub Pages 站点（Vite，默认端口 5173） |
-| `pnpm build` | 构建所有包（Turborepo） |
-| `pnpm test` | 运行所有测试 |
-| `pnpm desktop:build` | 构建桌面安装包 |
-| `pnpm site:build` | 构建站点 |
-
-说明：不要用 `pnpm exec turbo dev` 作为日常入口，它会并行跑多个包的 `dev`，易占端口、也难读日志。需要并行时再自行执行。
+若出现 `Port 1420 is already in use`：`pnpm dev`（及 `tauri dev` 的 `beforeDevCommand`）会先尝试释放 **`apps/desktop/config/desktop-dev-port.json`** 中配置的端口。若仍失败，请手动结束占用进程（例如 `lsof -i :1420`）。**修改该 JSON 中的端口时**，须同步更新 `apps/desktop/src-tauri/tauri.conf.json` 的 `build.devUrl`。

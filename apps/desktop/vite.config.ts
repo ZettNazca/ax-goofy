@@ -1,9 +1,10 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import desktopDevPort from "./config/desktop-dev-port.json";
 
-/** 与 `site` 默认 5173 错开；与 `tauri.conf.json` 的 `devUrl` 一致 */
-const DEV_PORT = 1420;
+/** 与 `site` 默认 5173 错开；与 `tauri.conf.json` 的 `devUrl` 一致（见 `config/desktop-dev-port.json`） */
+const DEV_PORT = desktopDevPort.port;
 
 const host = process.env.TAURI_DEV_HOST;
 

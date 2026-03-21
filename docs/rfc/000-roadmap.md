@@ -51,7 +51,7 @@ Explorasa 将分阶段逐步实现这些能力。
 
 - **前端**：React 18 + Vite + Redux Toolkit + Tailwind CSS + Radix UI + TanStack Table
 - **后端**：Tauri v2 (Rust)，async 命令通过 IPC 调用
-- **Monorepo**：pnpm + Turborepo，`apps/desktop`、`packages/ui`、`site/`
+- **Monorepo**：pnpm + Turborepo，`apps/desktop`、`packages/ui`、`site/`（GitHub Pages）
 
 ---
 

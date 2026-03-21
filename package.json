@@ -7,8 +7,8 @@
         "test": "turbo test",
         "lint": "turbo lint",
         "clean": "turbo clean",
-        "desktop": "pnpm --filter @explorasa/desktop dev",
-        "desktop:build": "pnpm --filter @explorasa/desktop build",
+        "desktop": "pnpm --filter @explorasa/desktop run tauri:dev",
+        "desktop:build": "pnpm --filter @explorasa/desktop run tauri:build",
         "site:dev": "pnpm --filter @explorasa/site dev",
         "site:build": "pnpm --filter @explorasa/site build"
     },

@@ -2,33 +2,32 @@
 
 > **E**xplorasa — **Y**et **A**nother **T**otal **C**ommander
 
-A cross-platform dual-pane file manager aiming to replicate the efficient workflow of [Total Commander](https://www.ghisler.com/). Built with **Tauri v2 + React + Vite**, organized as a **pnpm + Turborepo** monorepo.
+Cross-platform dual-pane file manager. **Tauri v2 + Vite + React**.
+
+| Area | Role |
+|------|------|
+| **`apps/desktop`** | The Tauri app: React in `src/`, Rust in `src-tauri/`. Scripts follow the [Tauri + Vite](https://v2.tauri.app/start/create-project/) layout: `dev` / `build` = Vite; `tauri:dev` / `tauri:build` = Tauri CLI. |
+| **`packages/ui`** | Workspace shared components. |
+| **`site/`** | GitHub Pages site (standalone Vite). |
+
+See **`docs/architecture/monorepo-boundaries.md`**.
 
 [简体中文](README.md) | English
 
 ## RFC & collaboration
 
 - Specs: `docs/rfc/` (index: `docs/rfc/000-roadmap.md`)
-- Progress: `ROADMAP.md` · Active tasks: `TASK_TRACKING.md`
-- **AI / Cursor**: see [AGENTS.md](AGENTS.md) for the RFC workflow skill and agent rule
+- Progress: `ROADMAP.md` · `TASK_TRACKING.md`
+- **AI / Cursor**: [AGENTS.md](AGENTS.md)
 
-## Monorepo Structure
+## Layout
 
 ```
 explorasa/
-├── apps/
-│   └── desktop/            Tauri desktop application
-│       ├── src/            React frontend
-│       ├── src-tauri/      Rust backend
-│       └── package.json
-├── packages/
-│   └── ui/                 Shared UI components
-│       ├── src/
-│       └── package.json
-├── site/                   GitHub Pages project site
-│   ├── src/
-│   └── package.json
-├── dev.config.yaml         @systembug/pangu entry (pnpm dev)
+├── apps/desktop/       Tauri + Vite + React
+├── packages/ui/        Shared components
+├── site/               GitHub Pages site
+├── dev.config.yaml     pangu (pnpm dev)
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json
@@ -36,42 +35,24 @@ explorasa/
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) >= 18
-- [pnpm](https://pnpm.io/) >= 10
-- [Rust](https://www.rust-lang.org/tools/install) >= 1.77
-- Platform-specific Tauri dependencies: [Tauri Prerequisites](https://v2.tauri.app/start/prerequisites/)
+- Node ≥ 18 · pnpm ≥ 10 · Rust ≥ 1.77 · [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
-## Quick Start
-
-Dev entry uses [**@systembug/pangu**](https://www.npmjs.com/package/@systembug/pangu) (interactive menu; config: **`dev.config.yaml`** at repo root). On npm the scope is **lowercase** `@systembug/pangu`. This is **not** the typography `pangu` (CJK spacing) package.
+## Commands
 
 ```sh
 pnpm install
-pnpm dev                    # menu: pick desktop or site (only one process)
-pnpm run dev -- desktop     # skip menu; same as pnpm desktop
-pnpm desktop                # direct Tauri dev
+pnpm dev              # @systembug/pangu: pick desktop or site
+pnpm desktop          # tauri dev (no pangu)
+pnpm site:dev
+pnpm site:build
+pnpm build
+pnpm test
+pnpm lint
+pnpm desktop:build
 ```
 
-Desktop Vite URL: `http://localhost:1420` (matches `devUrl` in `apps/desktop/src-tauri/tauri.conf.json`). Avoid `pnpm exec turbo dev` for routine work (parallel dev servers, port clashes).
+**Note**: In `apps/desktop`, `pnpm dev` starts **Vite only**. For the full desktop app use **`pnpm run tauri:dev`**, repo root **`pnpm desktop`**, or **`pnpm dev`** → choose desktop (pangu uses `args` to run `tauri:dev`).
 
-## Packages
+### Desktop dev port in use
 
-| Package | Description |
-|---------|-------------|
-| `@explorasa/desktop` | Tauri desktop file manager |
-| `@explorasa/ui` | Shared UI components (SplitterLayout, ResizableTable, DeviceBar, PathBreadcrumb, ThemeSwitcher) |
-| `@explorasa/site` | GitHub Pages project site |
-
-## Scripts
-
-| Script | Description |
-|--------|-------------|
-| `pnpm dev` | **@systembug/pangu:** pick a workspace package, then one `pnpm --filter … dev` |
-| `pnpm desktop` | **Desktop:** `tauri dev` (no menu) |
-| `pnpm site:dev` | **Site only:** Vite for GitHub Pages (default port 5173) |
-| `pnpm build` | Build all packages (Turborepo) |
-| `pnpm test` | Run all tests |
-| `pnpm desktop:build` | Build desktop bundles |
-| `pnpm site:build` | Build site |
-
-Do **not** use `pnpm exec turbo dev` for day-to-day work: it runs multiple `dev` tasks in parallel (port clashes, noisy logs). Use it only when you intentionally need that.
+If you see `Port 1420 is already in use`, `pnpm dev` (and Tauri’s `beforeDevCommand`) runs `scripts/free-dev-port.mjs` first to free the port from `apps/desktop/config/desktop-dev-port.json`. If it still fails, stop the process manually (e.g. `lsof -i :1420`). When you change the port in that JSON, also update `build.devUrl` in `apps/desktop/src-tauri/tauri.conf.json`.

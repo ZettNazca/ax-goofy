@@ -1,5 +1,14 @@
 # Explorasa — Agent 与技能说明
 
+## 仓库边界
+
+- **`apps/desktop`**：Tauri 应用；**`dev`/`build` = Vite**（与 Tauri 模板一致）；**`tauri:dev`/`tauri:build`** = Tauri。
+- **`packages/*`**：仅共享组件。
+- **`site/`**：GitHub Pages 站点。
+- 根目录 **`pnpm dev`**：**`@systembug/pangu`** + **`dev.config.yaml`**；桌面项必须 **`args: [run, tauri:dev]`**，否则会只跑 Vite。
+
+详见 **`docs/architecture/monorepo-boundaries.md`**。
+
 ## RFC 工作流 Skill
 
 - **路径**：`.cursor/skills/explorasa-rfc-workflow/SKILL.md`

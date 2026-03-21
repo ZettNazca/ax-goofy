@@ -1,13 +1,14 @@
-# @systembug/pangu 交互式开发入口（见 https://www.npmjs.com/package/@systembug/pangu）
-# 根目录执行: pnpm dev
+# @systembug/pangu：根目录 `pnpm dev` 交互选要启动的工程
+# 桌面必须用 args 跑 `tauri:dev`（见 apps/desktop/package.json），不能默认 `dev`，否则只会起 Vite 不起 Tauri
 projectName: Explorasa
 packageManager: pnpm
 demos:
-  - name: 桌面应用
+  - name: 桌面（Tauri + Vite + React）
     value: desktop
-    description: Tauri 双窗格文件管理器（tauri dev，Vite http://localhost:1420）
+    description: Tauri 应用；Vite http://localhost:1420
     package: "@explorasa/desktop"
-  - name: 项目站点
+    args: ["run", "tauri:dev"]
+  - name: 站点（GitHub Pages）
     value: site
-    description: GitHub Pages 文档站（Vite，默认端口 5173）
+    description: 文档站 / GitHub Pages 构建预览
     package: "@explorasa/site"

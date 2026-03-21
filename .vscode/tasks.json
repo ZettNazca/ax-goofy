@@ -2,11 +2,11 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "ui:dev",
+      "label": "desktop:vite",
       "type": "shell",
       "isBackground": true,
-      "command": "npm",
-      "args": ["run", "dev:fe"],
+      "command": "pnpm",
+      "args": ["--filter", "@explorasa/desktop", "run", "dev"],
       "problemMatcher": {
         "owner": "custom",
         "pattern": {
