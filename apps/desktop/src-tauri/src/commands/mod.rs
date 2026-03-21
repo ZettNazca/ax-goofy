@@ -1,2 +1,12 @@
 pub mod fs_commands;
 pub mod drive_commands;
+pub mod file_ops;
+pub mod shell_commands;
+pub mod search_commands;
+pub mod rename_commands;
+pub mod archive_commands;
+pub mod viewer_commands;
+pub mod bookmark_commands;
+pub mod remote_commands;
+pub mod sync_commands;
+pub mod config_commands;

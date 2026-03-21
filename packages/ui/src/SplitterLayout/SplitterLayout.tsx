@@ -1,20 +1,30 @@
 import React, { ReactNode } from "react";
 import Pane from "./Pane";
 
+/** 清除文本选中（兼容旧版 IE / 现代 Selection API） */
 function clearSelection() {
-    if (document.body.createTextRange) {
-        const range = document.body.createTextRange();
+    const body = document.body as unknown as {
+        createTextRange?: () => { collapse: () => void; select: () => void };
+    };
+    if (typeof body.createTextRange === "function") {
+        const range = body.createTextRange();
         range.collapse();
         range.select();
-    } else if (window.getSelection) {
-        if ((window.getSelection() as any).empty) {
-            (window.getSelection() as any).empty();
-        } else if (window.getSelection().removeAllRanges) {
-            window.getSelection().removeAllRanges();
-        }
-    } else if ((document as any).selection) {
-        (document as any).selection.empty();
+        return;
     }
+    const selection = window.getSelection();
+    if (selection) {
+        const withEmpty = selection as Selection & { empty?: () => void };
+        if (typeof withEmpty.empty === "function") {
+            withEmpty.empty();
+        } else {
+            selection.removeAllRanges();
+        }
+    }
+    const doc = document as Document & {
+        selection?: { empty: () => void };
+    };
+    doc.selection?.empty();
 }
 
 const DEFAULT_SPLITTER_SIZE = 4;
@@ -143,7 +153,7 @@ class SplitterLayout extends React.Component<
 
     getSecondaryPaneSize(
         containerRect: DOMRect,
-        splitterRect: DOMRect,
+        splitterRect: Pick<DOMRect, "width" | "height">,
         clientPosition: { left: number; top: number },
         offsetMouse: boolean
     ) {

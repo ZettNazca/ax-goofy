@@ -18,7 +18,7 @@
 //   background: #60a5fa; /* Tailwind blue-400 */
 // }
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState, useMemo } from "react";
 import {
     useReactTable,
     getCoreRowModel,
@@ -31,6 +31,12 @@ interface ResizableTableProps<T extends object> {
     dataSource: T[];
     selectedRowKeys?: React.Key[];
     onRowSelectionChange?: (selected: React.Key[]) => void;
+    /** 光标所在行索引（与选择独立，键盘导航用） */
+    cursorIndex?: number;
+    /** 所属窗格是否拥有焦点（控制光标行可见性） */
+    isFocused?: boolean;
+    /** 行点击回调（用于点击移动光标） */
+    onRowClick?: (index: number) => void;
 }
 
 function getRowKey<T extends object>(row: T, idx: number): React.Key {
@@ -43,8 +49,11 @@ export function ResizableTable<T extends object>({
     dataSource,
     selectedRowKeys = [],
     onRowSelectionChange,
+    cursorIndex,
+    isFocused,
+    onRowClick,
 }: ResizableTableProps<T>) {
-    const [lastSelected, setLastSelected] = React.useState<number | null>(null);
+    const [lastSelected, setLastSelected] = useState<number | null>(null);
     // 选中项 state 由父组件控制
     const handleCheckboxChange = (
         idx: number,
@@ -119,6 +128,9 @@ export function ResizableTable<T extends object>({
         columns,
         columnResizeMode: "onChange",
         getCoreRowModel: getCoreRowModel(),
+        /** 本表未使用分页；显式关闭可避免数据变更时 resetPageIndex 触发额外 setState（测试与性能更稳） */
+        manualPagination: true,
+        pageCount: -1,
         defaultColumn: {
             minSize: 60,
             maxSize: 800,
@@ -126,7 +138,7 @@ export function ResizableTable<T extends object>({
     });
 
     // Compute CSS variables for column sizes
-    const columnSizeVars = React.useMemo(() => {
+    const columnSizeVars = useMemo(() => {
         const headers = table.getFlatHeaders();
         const colSizes: { [key: string]: number } = {};
         for (let i = 0; i < headers.length; i++) {
@@ -243,17 +255,34 @@ export function ResizableTable<T extends object>({
                     }}
                 >
                     <div className="tbody">
-                        {table.getRowModel().rows.map((row, idx) => (
+                        {table.getRowModel().rows.map((row, idx) => {
+                            const isSelected = selectedRowKeys.includes(
+                                getRowKey(dataSource[idx], idx)
+                            );
+                            const isCursorRow =
+                                isFocused === true && cursorIndex === idx;
+
+                            let rowCls = "tr flex ";
+                            if (isCursorRow && isSelected) {
+                                rowCls +=
+                                    "bg-teal-200 dark:bg-teal-800/50 border-l-4 border-teal-500 dark:border-teal-400 font-semibold";
+                            } else if (isCursorRow) {
+                                rowCls +=
+                                    "bg-teal-100/70 dark:bg-teal-900/40 border-l-4 border-teal-500 dark:border-teal-400";
+                            } else if (isSelected) {
+                                rowCls +=
+                                    "bg-blue-100 dark:bg-blue-900/40 border-l-4 border-blue-400 dark:border-blue-500 font-semibold";
+                            } else {
+                                rowCls +=
+                                    "hover:bg-gray-50 dark:hover:bg-gray-800";
+                            }
+
+                            return (
                             <div
                                 key={row.id}
-                                className={
-                                    "tr flex hover:bg-gray-50 dark:hover:bg-gray-800" +
-                                    (selectedRowKeys.includes(
-                                        getRowKey(dataSource[idx], idx)
-                                    )
-                                        ? " bg-blue-100 dark:bg-blue-900/40 border-l-4 border-blue-400 dark:border-blue-500"
-                                        : "")
-                                }
+                                data-row-index={idx}
+                                className={rowCls}
+                                onClick={() => onRowClick?.(idx)}
                             >
                                 {/* 多选列 */}
                                 <div
@@ -294,7 +323,8 @@ export function ResizableTable<T extends object>({
                                     </div>
                                 ))}
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             </div>

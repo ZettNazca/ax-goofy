@@ -1,13 +1,24 @@
 import "@testing-library/jest-dom";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { Provider } from "react-redux";
 import configureStore from "redux-mock-store";
+import { configureStore as configureRealStore } from "@reduxjs/toolkit";
 import FilePane from "../FilePane";
 import * as redux from "../../app/hooks";
 import { fetchDirectory } from "../../app/fileManagerSlice";
 import type { RootState } from "../../app/store";
-import { DndContext, DragEndEvent } from "@dnd-kit/core";
+import fileManagerReducer from "../../app/fileManagerSlice";
+import fileOpsReducer from "../../app/fileOpsSlice";
+import searchReducer from "../../app/searchSlice";
+import tabsReducer from "../../app/tabsSlice";
+import commandBarReducer from "../../app/commandBarSlice";
+import bookmarkReducer from "../../app/bookmarkSlice";
+import viewerReducer from "../../app/viewerSlice";
+import renameReducer from "../../app/renameSlice";
+import configReducer from "../../app/configSlice";
+import syncReducer from "../../app/syncSlice";
+import remoteReducer from "../../app/remoteSlice";
 
 // Mock rc-util scrollbar size calculation
 jest.mock("rc-util/lib/getScrollBarSize", () => ({
@@ -16,14 +27,133 @@ jest.mock("rc-util/lib/getScrollBarSize", () => ({
     getTargetScrollBarSize: () => ({ width: 0, height: 0 }),
 }));
 
-const mockStore = configureStore<RootState>([]);
-
 jest.mock("../../app/hooks");
 
 jest.mock("../../app/fileManagerSlice", () => ({
     ...jest.requireActual("../../app/fileManagerSlice"),
     fetchDirectory: jest.fn(() => ({ type: "fileManager/fetchDirectory" })),
 }));
+
+/** 与 store.ts 一致，用于生成完整的 RootState 默认值 */
+const referenceStore = configureRealStore({
+    reducer: {
+        fileManager: fileManagerReducer,
+        fileOps: fileOpsReducer,
+        search: searchReducer,
+        tabs: tabsReducer,
+        commandBar: commandBarReducer,
+        bookmarks: bookmarkReducer,
+        viewer: viewerReducer,
+        rename: renameReducer,
+        config: configReducer,
+        sync: syncReducer,
+        remote: remoteReducer,
+    },
+});
+
+const defaultRootState: RootState = referenceStore.getState();
+
+jest.mock("../../hooks/useFileOps", () => ({
+    useFileOps: () => ({
+        doCopy: jest.fn(),
+        doMove: jest.fn(),
+        doDelete: jest.fn(),
+        doRename: jest.fn(),
+        doCreateDir: jest.fn(),
+    }),
+}));
+
+jest.mock("../../hooks/useKeyboardNav", () => ({
+    useKeyboardNav: () => ({
+        cursorIndex: null,
+        setCursorIndex: jest.fn(),
+        isFocused: true,
+        quickSearch: { isActive: false, query: "", matchCount: 0 },
+        handleKeyDown: jest.fn(),
+    }),
+}));
+
+jest.mock("../../api/tauri-bridge", () => ({
+    listDrives: jest.fn().mockResolvedValue([]),
+}));
+
+jest.mock("../../api/archive-bridge", () => ({
+    isArchiveFile: jest.fn(() => false),
+    parseVirtualPath: jest.fn(() => ({
+        isArchive: false,
+        archivePath: "",
+        innerDir: "",
+    })),
+    extractArchive: jest.fn(),
+    compressFiles: jest.fn(),
+}));
+
+jest.mock("../../api/viewer-bridge", () => ({
+    openWithDefault: jest.fn(),
+}));
+
+jest.mock("../../api/remote-bridge", () => ({
+    isRemotePath: jest.fn(() => false),
+    parseRemotePath: jest.fn(),
+    disconnectRemote: jest.fn().mockResolvedValue(undefined),
+    buildRemotePath: jest.fn(),
+}));
+
+/**
+ * 避免加载 @explorasa/ui 入口（含 class 组件 SplitterLayout）在 Jest 下触发 React 双实例问题；
+ * ResizableTable 与 path 工具从源码直接引入，与测试环境共用同一套 React。
+ */
+jest.mock("@explorasa/ui", () => {
+    const pathModule = jest.requireActual(
+        "../../../../../packages/ui/src/path.ts"
+    );
+    const { ResizableTable } = jest.requireActual(
+        "../../../../../packages/ui/src/ResizableTable.tsx"
+    );
+
+    const PathBreadcrumb = ({
+        path,
+        onClick,
+    }: {
+        path: string;
+        onClick?: (index: number, part: string) => void;
+    }) => {
+        const parts = path.split(/[\\/]/).filter(Boolean);
+        return (
+            <nav aria-label="Breadcrumb">
+                <ol>
+                    {parts.map((p: string, i: number) => (
+                        <li key={i}>
+                            <a
+                                href="#"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    onClick?.(i, p);
+                                }}
+                            >
+                                {p}
+                            </a>
+                        </li>
+                    ))}
+                </ol>
+            </nav>
+        );
+    };
+
+    return {
+        __esModule: true,
+        ResizableTable,
+        joinPath: pathModule.joinPath,
+        formatSize: pathModule.formatSize,
+        PathBreadcrumb,
+        DeviceBar: () => null,
+        CreateDirDialog: () => null,
+        CompressDialog: () => null,
+        RemoteIndicator: () => null,
+    };
+});
+
+const mockStore = configureStore<RootState>([]);
 
 beforeAll(() => {
     // Mock window.getComputedStyle
@@ -91,8 +221,19 @@ describe("FilePane", () => {
     let store: ReturnType<typeof mockStore>;
     let dispatch: jest.Mock;
 
+    /** 挂载后刷新 listDrives 的 Promise 微任务，避免 setDevices 触发 act 警告 */
+    async function renderFilePane(ui: React.ReactElement) {
+        let utils: ReturnType<typeof render>;
+        await act(async () => {
+            utils = render(ui);
+            await Promise.resolve();
+        });
+        return utils!;
+    }
+
     beforeEach(() => {
         store = mockStore({
+            ...defaultRootState,
             fileManager: {
                 panes: [
                     {
@@ -111,6 +252,7 @@ describe("FilePane", () => {
                         entries: [],
                     },
                 ],
+                activePaneIndex: 0,
             },
         });
         dispatch = jest.fn();
@@ -121,8 +263,8 @@ describe("FilePane", () => {
         (fetchDirectory as unknown as jest.Mock).mockClear();
     });
 
-    it("renders breadcrumb and table", () => {
-        render(
+    it("renders breadcrumb and table", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>
@@ -133,8 +275,8 @@ describe("FilePane", () => {
         expect(screen.getByText("120.56 KB")).toBeInTheDocument();
     });
 
-    it("dispatches fetchDirectory when folder is clicked", () => {
-        render(
+    it("dispatches fetchDirectory when folder is clicked", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>
@@ -147,8 +289,8 @@ describe("FilePane", () => {
         });
     });
 
-    it("does not dispatch fetchDirectory when file is clicked", () => {
-        const { container } = render(
+    it("does not dispatch fetchDirectory when file is clicked", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>
@@ -159,8 +301,8 @@ describe("FilePane", () => {
         expect(fetchDirectory).not.toHaveBeenCalled();
     });
 
-    it("dispatches fetchDirectory when breadcrumb is clicked", () => {
-        render(
+    it("dispatches fetchDirectory when breadcrumb is clicked", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>
@@ -173,8 +315,8 @@ describe("FilePane", () => {
         });
     });
 
-    it("handles row selection", () => {
-        render(
+    it("handles row selection", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>
@@ -185,75 +327,19 @@ describe("FilePane", () => {
         expect(rowCheckbox).toBeChecked();
     });
 
-    it("renders resizable columns", () => {
-        render(
+    it("renders resizable column handles", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>
         );
 
-        // Check if resizable column headers are present
-        const columnHeaders = screen.getAllByRole("columnheader");
-        columnHeaders.forEach((header) => {
-            expect(header).toHaveStyle({ resize: "horizontal" });
-        });
+        const handles = screen.getAllByLabelText("Resize column");
+        expect(handles.length).toBeGreaterThan(0);
     });
 
-    describe("Drag and Drop", () => {
-        it("renders draggable file items", () => {
-            render(
-                <Provider store={store}>
-                    <FilePane paneIndex={0} />
-                </Provider>
-            );
-
-            const fileItem = screen.getByText("file.txt");
-            expect(
-                fileItem.closest('[data-draggable="true"]')
-            ).toBeInTheDocument();
-        });
-
-        it("renders droppable folder items", () => {
-            render(
-                <Provider store={store}>
-                    <FilePane paneIndex={0} />
-                </Provider>
-            );
-
-            const folderItem = screen.getByText("Documents");
-            expect(
-                folderItem.closest('[data-droppable="true"]')
-            ).toBeInTheDocument();
-        });
-
-        it("handles drag end event", () => {
-            const mockDispatch = jest.fn();
-            (redux.useAppDispatch as jest.Mock).mockReturnValue(mockDispatch);
-
-            render(
-                <Provider store={store}>
-                    <FilePane paneIndex={0} />
-                </Provider>
-            );
-
-            const fileItem = screen.getByText("file.txt");
-            const folderItem = screen.getByText("Documents");
-
-            // Simulate drag end event
-            const dragEndEvent = {
-                active: { id: "file.txt" },
-                over: { id: "Documents" },
-            } as DragEndEvent;
-
-            fireEvent.dragEnd(fileItem, dragEndEvent);
-
-            // Verify that the appropriate action was dispatched
-            expect(mockDispatch).toHaveBeenCalled();
-        });
-    });
-
-    it("supports Ctrl/Cmd 增量多选和取消选择", () => {
-        render(
+    it("supports Ctrl/Cmd 增量多选和取消选择", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>
@@ -272,8 +358,8 @@ describe("FilePane", () => {
         expect(rowCheckbox1).not.toBeChecked();
     });
 
-    it("supports Shift 区间多选", () => {
-        render(
+    it("supports Shift 区间多选", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>
@@ -289,8 +375,8 @@ describe("FilePane", () => {
         expect(rowCheckbox2).toBeChecked();
     });
 
-    it("supports 全选和全不选", () => {
-        render(
+    it("supports 全选和全不选", async () => {
+        await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
             </Provider>

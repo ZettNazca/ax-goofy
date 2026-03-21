@@ -18,7 +18,7 @@
 //   background: #60a5fa; /* Tailwind blue-400 */
 // }
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState, useMemo } from "react";
 import {
     useReactTable,
     getCoreRowModel,
@@ -44,7 +44,7 @@ export function ResizableTable<T extends object>({
     selectedRowKeys = [],
     onRowSelectionChange,
 }: ResizableTableProps<T>) {
-    const [lastSelected, setLastSelected] = React.useState<number | null>(null);
+    const [lastSelected, setLastSelected] = useState<number | null>(null);
     // 选中项 state 由父组件控制
     const handleCheckboxChange = (
         idx: number,
@@ -126,7 +126,7 @@ export function ResizableTable<T extends object>({
     });
 
     // Compute CSS variables for column sizes
-    const columnSizeVars = React.useMemo(() => {
+    const columnSizeVars = useMemo(() => {
         const headers = table.getFlatHeaders();
         const colSizes: { [key: string]: number } = {};
         for (let i = 0; i < headers.length; i++) {

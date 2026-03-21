@@ -1,7 +1,7 @@
 {
-    "name": "@commando/site",
+    "name": "@explorasa/site",
     "version": "0.1.0",
-    "description": "Commando project site for GitHub Pages",
+    "description": "Explorasa project site for GitHub Pages",
     "private": true,
     "type": "module",
     "scripts": {

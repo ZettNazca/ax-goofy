@@ -1,0 +1,13 @@
+# @systembug/pangu 交互式开发入口（见 https://www.npmjs.com/package/@systembug/pangu）
+# 根目录执行: pnpm dev
+projectName: Explorasa
+packageManager: pnpm
+demos:
+  - name: 桌面应用
+    value: desktop
+    description: Tauri 双窗格文件管理器（tauri dev，Vite http://localhost:1420）
+    package: "@explorasa/desktop"
+  - name: 项目站点
+    value: site
+    description: GitHub Pages 文档站（Vite，默认端口 5173）
+    package: "@explorasa/site"

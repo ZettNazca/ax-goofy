@@ -1,7 +1,7 @@
 {
-    "name": "@commando/desktop",
+    "name": "@explorasa/desktop",
     "version": "2.1.0",
-    "description": "Commando desktop app - Total Commander alternative",
+    "description": "Explorasa desktop app - Total Commander alternative",
     "private": true,
     "type": "module",
     "scripts": {
@@ -15,7 +15,7 @@
         "clean": "rm -rf dist"
     },
     "dependencies": {
-        "@commando/ui": "workspace:*",
+        "@explorasa/ui": "workspace:*",
         "@chakra-ui/react": "^2.5.0",
         "@dnd-kit/core": "6.1.0",
         "@dnd-kit/modifiers": "7.0.0",

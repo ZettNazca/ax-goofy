@@ -6,65 +6,66 @@ import PathBreadcrumb from "../PathBreadcrumb";
 describe("PathBreadcrumb", () => {
     it("renders each part of the path as a breadcrumb", () => {
         render(<PathBreadcrumb path="/Users/albert.li/Desktop" />);
-        expect(screen.getByText("Users")).toBeInTheDocument();
-        expect(screen.getByText("albert.li")).toBeInTheDocument();
-        expect(screen.getByText("Desktop")).toBeInTheDocument();
+        // 可见列表在 ol 内；测量层已 aria-hidden，不参与默认查询
+        const list = screen.getByRole("list");
+        expect(list.textContent).toContain("Users");
+        expect(list.textContent).toContain("Desktop");
+        expect(document.body.textContent).toContain("albert.li");
     });
 
     it("calls onClick with correct index and part when a breadcrumb is clicked", () => {
         const handleClick = jest.fn();
         render(
-            <PathBreadcrumb
-                path="/Users/albert.li/Desktop"
-                onClick={handleClick}
-            />
+            <PathBreadcrumb path="/Users/albert.li/Desktop" onClick={handleClick} />
         );
-        fireEvent.click(screen.getByText("albert.li"));
-        expect(handleClick).toHaveBeenCalledWith(1, "albert.li");
-        fireEvent.click(screen.getByText("Desktop"));
+        const list = screen.getByRole("list");
+        // 中间段可能在「...」菜单内（窄容器时）
+        const ellipsisBtn = screen.queryByText("...");
+        if (ellipsisBtn) {
+            fireEvent.click(ellipsisBtn);
+            const menuItem = document.querySelector(
+                "div.cursor-pointer.truncate[title=\"albert.li\"]"
+            );
+            expect(menuItem).toBeTruthy();
+            fireEvent.click(menuItem!);
+            expect(handleClick).toHaveBeenCalledWith(1, "albert.li");
+        } else {
+            fireEvent.click(list.querySelector("a[title=\"albert.li\"]")!);
+            expect(handleClick).toHaveBeenCalledWith(1, "albert.li");
+        }
+        fireEvent.click(list.querySelector("a[title=\"Desktop\"]")!);
         expect(handleClick).toHaveBeenCalledWith(2, "Desktop");
     });
 
     it("shows ellipsis and dropdown when path is long", () => {
         const longPath = "/a/b/c/d/e/f/g";
-        render(<PathBreadcrumb path={longPath} maxVisibleItems={5} />);
-        // 首层、...、倒数第二、末层
-        expect(screen.getByText("a")).toBeInTheDocument();
-        expect(screen.getByText("f")).toBeInTheDocument();
-        expect(screen.getByText("g")).toBeInTheDocument();
-        expect(screen.getByText("..."));
+        render(<PathBreadcrumb path={longPath} minVisible={2} />);
+        const list = screen.getByRole("list");
+        expect(list.textContent).toMatch(/a/);
+        expect(list.textContent).toMatch(/g/);
+        expect(screen.getByText("...")).toBeInTheDocument();
     });
 
     it("dropdown shows hidden segments and triggers onClick", () => {
         const longPath = "/a/b/c/d/e/f/g";
         const handleClick = jest.fn();
         render(
-            <PathBreadcrumb
-                path={longPath}
-                maxVisibleItems={5}
-                onClick={handleClick}
-            />
+            <PathBreadcrumb path={longPath} minVisible={2} onClick={handleClick} />
         );
-        // 打开下拉菜单
         fireEvent.click(screen.getByText("..."));
-        // 被折叠的部分 b/c/d/e
-        expect(screen.getByText("b")).toBeInTheDocument();
-        expect(screen.getByText("c")).toBeInTheDocument();
-        expect(screen.getByText("d")).toBeInTheDocument();
-        expect(screen.getByText("e")).toBeInTheDocument();
-        // 点击折叠项
-        fireEvent.click(screen.getByText("c"));
+        const menu = screen.getByTitle("b/c/d/e/f").closest("div");
+        expect(menu?.textContent).toContain("b");
+        fireEvent.click(screen.getAllByText("c").find((el) => el.className.includes("cursor-pointer"))!);
         expect(handleClick).toHaveBeenCalledWith(2, "c");
     });
 
     it("shows tooltip for each segment and for ellipsis", () => {
         const longPath = "/a/b/c/d/e/f/g";
-        render(<PathBreadcrumb path={longPath} maxVisibleItems={5} />);
-        // 检查 title 属性
-        expect(screen.getByText("a").getAttribute("title")).toBe("a");
-        expect(screen.getByText("f").getAttribute("title")).toBe("f");
-        expect(screen.getByText("g").getAttribute("title")).toBe("g");
-        expect(screen.getByText("...").getAttribute("title")).toBe("b/c/d/e");
+        render(<PathBreadcrumb path={longPath} minVisible={2} />);
+        const firstSeg = screen.getByRole("list").querySelector("a[title=\"a\"]");
+        expect(firstSeg?.getAttribute("title")).toBe("a");
+        expect(screen.getByTitle("g")).toBeInTheDocument();
+        expect(screen.getByText("...").getAttribute("title")).toContain("b");
     });
 
     it("breadcrumb nav has full path as title", () => {

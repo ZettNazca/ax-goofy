@@ -8,7 +8,7 @@ const App = () => {
                 padding: "4rem 1rem",
             }}
         >
-            <h1>Commando</h1>
+            <h1>Explorasa</h1>
             <p>
                 A modern Total Commander alternative built with{" "}
                 <strong>Tauri + React</strong>.

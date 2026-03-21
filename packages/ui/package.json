@@ -1,7 +1,7 @@
 {
-    "name": "@commando/ui",
+    "name": "@explorasa/ui",
     "version": "0.1.0",
-    "description": "Shared UI components for Commando",
+    "description": "Shared UI components for Explorasa",
     "private": true,
     "type": "module",
     "main": "./src/index.ts",

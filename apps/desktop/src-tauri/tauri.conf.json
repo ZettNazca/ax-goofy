@@ -1,18 +1,18 @@
 {
     "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
-    "productName": "Commando",
+    "productName": "Explorasa",
     "version": "2.1.0",
-    "identifier": "com.commando.filemanager",
+    "identifier": "com.explorasa.filemanager",
     "build": {
         "frontendDist": "../dist",
-        "devUrl": "http://localhost:5173",
+        "devUrl": "http://localhost:1420",
         "beforeDevCommand": "pnpm dev:fe",
         "beforeBuildCommand": "pnpm build:fe"
     },
     "app": {
         "windows": [
             {
-                "title": "Commando",
+                "title": "Explorasa",
                 "width": 1200,
                 "height": 800,
                 "resizable": true,

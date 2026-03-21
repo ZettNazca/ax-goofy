@@ -85,6 +85,7 @@ const PathBreadcrumb: React.FC<PathBreadcrumbProps> = ({
     // 渲染所有 segment 用于测量（隐藏）
     const renderHiddenSegments = () => (
         <div
+            aria-hidden
             style={{
                 position: "absolute",
                 visibility: "hidden",

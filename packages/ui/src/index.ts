@@ -9,6 +9,83 @@ export type { PathBreadcrumbProps } from "./PathBreadcrumb";
 export { default as DeviceBar } from "./DeviceBar";
 export type { DeviceInfo } from "./DeviceBar";
 
+export { default as ProgressDialog } from "./ProgressDialog";
+export type { ProgressDialogProps } from "./ProgressDialog";
+export { default as ConflictDialog } from "./ConflictDialog";
+export type { ConflictDialogProps } from "./ConflictDialog";
+export { default as CreateDirDialog } from "./CreateDirDialog";
+export type { CreateDirDialogProps } from "./CreateDirDialog";
+export { default as SearchDialog } from "./SearchDialog";
+export type { SearchDialogProps, SearchDialogOptions, SearchResultItem } from "./SearchDialog";
+
+export { default as TabBar } from "./TabBar";
+export type { TabBarProps, TabInfo, TabContextAction } from "./TabBar";
+
+export { default as CommandBar } from "./CommandBar";
+export type { CommandBarProps, OutputLine } from "./CommandBar";
+
+export { default as BookmarkDialog } from "./BookmarkDialog";
+export type {
+  BookmarkDialogProps,
+  BookmarkItem,
+  BookmarkCategoryItem,
+} from "./BookmarkDialog";
+
+export { default as BookmarkBar } from "./BookmarkBar";
+export type { BookmarkBarProps } from "./BookmarkBar";
+
+export { default as FileViewer } from "./FileViewer";
+export type {
+  FileViewerProps,
+  ViewerMode,
+  HexLineData,
+  ViewerFileInfo,
+} from "./FileViewer";
+
+export { default as CompressDialog } from "./CompressDialog";
+export type { CompressDialogProps, CompressConfirmParams } from "./CompressDialog";
+
+export { default as MultiRenameDialog } from "./MultiRenameDialog";
+export type {
+  MultiRenameDialogProps,
+  RenamePattern,
+  RenamePreview as UIRenamePreview,
+  RenamePair as UIRenamePair,
+  RenameResult as UIRenameResult,
+} from "./MultiRenameDialog";
+
+export { default as DirCompareView } from "./DirCompareView";
+export type {
+  DirCompareViewProps,
+  DirCompareEntry,
+  DirCompareOptions,
+} from "./DirCompareView";
+
+export { default as FileCompareView } from "./FileCompareView";
+export type {
+  FileCompareViewProps,
+  FileDiffLine,
+} from "./FileCompareView";
+
+export { default as SettingsDialog } from "./SettingsDialog";
+export type {
+  SettingsDialogProps,
+  SettingsColumnConfig,
+  SettingsColumnPreset,
+  SettingsColorRule,
+  SettingsTheme,
+} from "./SettingsDialog";
+
+export { default as ConnectDialog } from "./ConnectDialog";
+export type {
+  ConnectDialogProps,
+  ConnectDialogConfig,
+  RemoteProtocol,
+} from "./ConnectDialog";
+
+export { default as RemoteIndicator } from "./RemoteIndicator";
+export type { RemoteIndicatorProps } from "./RemoteIndicator";
+
 export { splitPath, joinPath, formatSize } from "./path";
 export { calculateVisibleBreadcrumbSegments } from "./breadcrumb";
 export type { BreadcrumbFoldResult } from "./breadcrumb";

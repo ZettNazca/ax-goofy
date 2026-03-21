@@ -1,0 +1,774 @@
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+use tauri::{AppHandle, Emitter};
+use tokio::fs;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::{Mutex, RwLock};
+use uuid::Uuid;
+
+const CHUNK_SIZE: usize = 64 * 1024; // 64KB
+const PROGRESS_INTERVAL_MS: u128 = 100;
+
+// ---------------------------------------------------------------------------
+// 数据结构
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileOpProgress {
+    pub op_id: String,
+    pub current_file: String,
+    pub bytes_done: u64,
+    pub bytes_total: u64,
+    pub files_done: u32,
+    pub files_total: u32,
+    pub speed_bps: u64,
+    pub eta_seconds: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictInfo {
+    pub op_id: String,
+    pub source_path: String,
+    pub dest_path: String,
+    pub source_size: u64,
+    pub dest_size: u64,
+    pub source_mtime: u64,
+    pub dest_mtime: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileOpResult {
+    pub op_id: String,
+    pub success: bool,
+    pub files_processed: u32,
+    pub error: Option<String>,
+}
+
+/// 全局取消令牌注册表
+pub struct CancelRegistry {
+    tokens: RwLock<HashMap<String, tokio::sync::watch::Sender<bool>>>,
+}
+
+impl CancelRegistry {
+    pub fn new() -> Self {
+        Self {
+            tokens: RwLock::new(HashMap::new()),
+        }
+    }
+
+    async fn register(&self) -> (String, tokio::sync::watch::Receiver<bool>) {
+        let op_id = Uuid::new_v4().to_string();
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        self.tokens.write().await.insert(op_id.clone(), tx);
+        (op_id, rx)
+    }
+
+    async fn cancel(&self, op_id: &str) -> bool {
+        if let Some(tx) = self.tokens.read().await.get(op_id) {
+            let _ = tx.send(true);
+            return true;
+        }
+        false
+    }
+
+    async fn remove(&self, op_id: &str) {
+        self.tokens.write().await.remove(op_id);
+    }
+}
+
+/// 冲突等待队列——暂停操作直到前端回复
+pub struct ConflictWaiter {
+    pending: RwLock<HashMap<String, Arc<Mutex<Option<String>>>>>,
+    notifiers: RwLock<HashMap<String, Arc<tokio::sync::Notify>>>,
+}
+
+impl ConflictWaiter {
+    pub fn new() -> Self {
+        Self {
+            pending: RwLock::new(HashMap::new()),
+            notifiers: RwLock::new(HashMap::new()),
+        }
+    }
+
+    async fn wait_for_resolution(&self, op_id: &str) -> String {
+        let slot = Arc::new(Mutex::new(None));
+        let notify = Arc::new(tokio::sync::Notify::new());
+        self.pending
+            .write()
+            .await
+            .insert(op_id.to_string(), slot.clone());
+        self.notifiers
+            .write()
+            .await
+            .insert(op_id.to_string(), notify.clone());
+        notify.notified().await;
+        let choice = slot.lock().await.take().unwrap_or("skip".to_string());
+        self.pending.write().await.remove(op_id);
+        self.notifiers.write().await.remove(op_id);
+        choice
+    }
+
+    async fn resolve(&self, op_id: &str, choice: &str) {
+        if let Some(slot) = self.pending.read().await.get(op_id) {
+            *slot.lock().await = Some(choice.to_string());
+        }
+        if let Some(notify) = self.notifiers.read().await.get(op_id) {
+            notify.notify_one();
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 辅助函数
+// ---------------------------------------------------------------------------
+
+/// 递归计算目录的总字节数和文件数
+async fn calc_dir_size(path: &Path) -> (u64, u32) {
+    let mut total_bytes: u64 = 0;
+    let mut total_files: u32 = 0;
+
+    if let Ok(mut entries) = fs::read_dir(path).await {
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let ft = match entry.file_type().await {
+                Ok(ft) => ft,
+                Err(_) => continue,
+            };
+            if ft.is_dir() {
+                let (bytes, files) = Box::pin(calc_dir_size(&entry.path())).await;
+                total_bytes += bytes;
+                total_files += files;
+            } else {
+                if let Ok(meta) = entry.metadata().await {
+                    total_bytes += meta.len();
+                }
+                total_files += 1;
+            }
+        }
+    }
+
+    (total_bytes, total_files)
+}
+
+/// 生成不冲突的自动重命名路径: foo.txt → foo (1).txt
+fn auto_rename(dest: &Path) -> PathBuf {
+    let stem = dest
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    let ext = dest.extension().map(|e| e.to_string_lossy().to_string());
+    let parent = dest.parent().unwrap_or(dest);
+
+    for i in 1u32.. {
+        let new_name = match &ext {
+            Some(e) => format!("{} ({}).{}", stem, i, e),
+            None => format!("{} ({})", stem, i),
+        };
+        let candidate = parent.join(&new_name);
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+    unreachable!()
+}
+
+/// 发送进度事件（限流：最多每 100ms 一次）
+fn maybe_emit_progress(
+    app: &AppHandle,
+    progress: &FileOpProgress,
+    last_emit: &mut Instant,
+) {
+    let now = Instant::now();
+    if now.duration_since(*last_emit).as_millis() >= PROGRESS_INTERVAL_MS {
+        let _ = app.emit("file-op-progress", progress.clone());
+        *last_emit = now;
+    }
+}
+
+/// 分块复制单个文件，报告进度
+async fn copy_file_chunked(
+    src: &Path,
+    dest: &Path,
+    app: &AppHandle,
+    progress: &mut FileOpProgress,
+    last_emit: &mut Instant,
+    cancel_rx: &mut tokio::sync::watch::Receiver<bool>,
+) -> Result<(), String> {
+    let mut reader = fs::File::open(src)
+        .await
+        .map_err(|e| format!("无法读取 {}: {}", src.display(), e))?;
+    let mut writer = fs::File::create(dest)
+        .await
+        .map_err(|e| format!("无法创建 {}: {}", dest.display(), e))?;
+
+    let mut buf = vec![0u8; CHUNK_SIZE];
+
+    let copy_start = Instant::now();
+
+    loop {
+        if *cancel_rx.borrow() {
+            return Err("操作已取消".to_string());
+        }
+
+        let n = reader
+            .read(&mut buf)
+            .await
+            .map_err(|e| format!("读取失败: {}", e))?;
+        if n == 0 {
+            break;
+        }
+
+        writer
+            .write_all(&buf[..n])
+            .await
+            .map_err(|e| format!("写入失败: {}", e))?;
+
+        progress.bytes_done += n as u64;
+        progress.current_file = src.to_string_lossy().to_string();
+
+        let elapsed = copy_start.elapsed().as_secs_f64();
+        if elapsed > 0.0 {
+            progress.speed_bps = (progress.bytes_done as f64 / elapsed) as u64;
+            if progress.speed_bps > 0 {
+                let remaining = progress.bytes_total.saturating_sub(progress.bytes_done);
+                progress.eta_seconds = (remaining as f64 / progress.speed_bps as f64) as u32;
+            }
+        }
+
+        maybe_emit_progress(app, progress, last_emit);
+    }
+
+    writer
+        .flush()
+        .await
+        .map_err(|e| format!("flush 失败: {}", e))?;
+
+    // 复制文件权限和修改时间
+    if let Ok(src_meta) = std::fs::metadata(src) {
+        let _ = std::fs::set_permissions(dest, src_meta.permissions());
+    }
+
+    Ok(())
+}
+
+/// 递归复制目录结构
+async fn copy_dir_recursive(
+    src: &Path,
+    dest: &Path,
+    app: &AppHandle,
+    progress: &mut FileOpProgress,
+    last_emit: &mut Instant,
+    cancel_rx: &mut tokio::sync::watch::Receiver<bool>,
+    strategy: &str,
+    conflict_waiter: &ConflictWaiter,
+) -> Result<(), String> {
+    fs::create_dir_all(dest)
+        .await
+        .map_err(|e| format!("创建目录 {} 失败: {}", dest.display(), e))?;
+
+    let mut entries = fs::read_dir(src)
+        .await
+        .map_err(|e| format!("读取目录 {} 失败: {}", src.display(), e))?;
+
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        if *cancel_rx.borrow() {
+            return Err("操作已取消".to_string());
+        }
+
+        let src_child = entry.path();
+        let dest_child = dest.join(entry.file_name());
+
+        if src_child.is_dir() {
+            Box::pin(copy_dir_recursive(
+                &src_child,
+                &dest_child,
+                app,
+                progress,
+                last_emit,
+                cancel_rx,
+                strategy,
+                conflict_waiter,
+            ))
+            .await?;
+        } else {
+            let actual_dest = resolve_dest_conflict(
+                &src_child,
+                &dest_child,
+                app,
+                &progress.op_id,
+                strategy,
+                conflict_waiter,
+            )
+            .await?;
+
+            if let Some(target) = actual_dest {
+                copy_file_chunked(&src_child, &target, app, progress, last_emit, cancel_rx)
+                    .await?;
+                progress.files_done += 1;
+                maybe_emit_progress(app, progress, last_emit);
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// 检查目标是否存在冲突，根据策略决定行为
+async fn resolve_dest_conflict(
+    src: &Path,
+    dest: &Path,
+    app: &AppHandle,
+    op_id: &str,
+    strategy: &str,
+    conflict_waiter: &ConflictWaiter,
+) -> Result<Option<PathBuf>, String> {
+    if !dest.exists() {
+        return Ok(Some(dest.to_path_buf()));
+    }
+
+    match strategy {
+        "overwrite" => Ok(Some(dest.to_path_buf())),
+        "skip" => Ok(None),
+        "autorename" => Ok(Some(auto_rename(dest))),
+        "ask" | _ => {
+            let src_meta = std::fs::metadata(src).ok();
+            let dest_meta = std::fs::metadata(dest).ok();
+
+            let info = ConflictInfo {
+                op_id: op_id.to_string(),
+                source_path: src.to_string_lossy().to_string(),
+                dest_path: dest.to_string_lossy().to_string(),
+                source_size: src_meta.as_ref().map(|m| m.len()).unwrap_or(0),
+                dest_size: dest_meta.as_ref().map(|m| m.len()).unwrap_or(0),
+                source_mtime: src_meta
+                    .as_ref()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0),
+                dest_mtime: dest_meta
+                    .as_ref()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0),
+            };
+
+            let _ = app.emit("file-op-conflict", info);
+            let choice = conflict_waiter.wait_for_resolution(op_id).await;
+
+            match choice.as_str() {
+                "overwrite" => Ok(Some(dest.to_path_buf())),
+                "autorename" => Ok(Some(auto_rename(dest))),
+                "skip" => Ok(None),
+                _ => Ok(None),
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tauri Commands
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn copy_files(
+    app: AppHandle,
+    sources: Vec<String>,
+    dest: String,
+    strategy: String,
+    cancel_registry: tauri::State<'_, CancelRegistry>,
+    conflict_waiter: tauri::State<'_, ConflictWaiter>,
+) -> Result<String, String> {
+    let (op_id, mut cancel_rx) = cancel_registry.register().await;
+    let dest_path = PathBuf::from(&dest);
+
+    // 先扫描总大小和文件数
+    let mut total_bytes: u64 = 0;
+    let mut total_files: u32 = 0;
+    for s in &sources {
+        let p = Path::new(s);
+        if p.is_dir() {
+            let (bytes, files) = calc_dir_size(p).await;
+            total_bytes += bytes;
+            total_files += files;
+        } else if let Ok(meta) = std::fs::metadata(p) {
+            total_bytes += meta.len();
+            total_files += 1;
+        }
+    }
+
+    let mut progress = FileOpProgress {
+        op_id: op_id.clone(),
+        current_file: String::new(),
+        bytes_done: 0,
+        bytes_total: total_bytes,
+        files_done: 0,
+        files_total: total_files,
+        speed_bps: 0,
+        eta_seconds: 0,
+    };
+
+    let mut last_emit = Instant::now();
+    let ret_id = op_id.clone();
+    let waiter_ref = &*conflict_waiter;
+
+    for s in &sources {
+        if *cancel_rx.borrow() {
+            break;
+        }
+        let src_path = PathBuf::from(s);
+        let target = dest_path.join(src_path.file_name().unwrap_or_default());
+
+        if src_path.is_dir() {
+            copy_dir_recursive(
+                &src_path,
+                &target,
+                &app,
+                &mut progress,
+                &mut last_emit,
+                &mut cancel_rx,
+                &strategy,
+                waiter_ref,
+            )
+            .await?;
+        } else {
+            let actual_dest = resolve_dest_conflict(
+                &src_path,
+                &target,
+                &app,
+                &op_id,
+                &strategy,
+                waiter_ref,
+            )
+            .await?;
+
+            if let Some(d) = actual_dest {
+                copy_file_chunked(
+                    &src_path,
+                    &d,
+                    &app,
+                    &mut progress,
+                    &mut last_emit,
+                    &mut cancel_rx,
+                )
+                .await?;
+                progress.files_done += 1;
+            }
+        }
+    }
+
+    let _ = app.emit("file-op-progress", progress.clone());
+    let _ = app.emit(
+        "file-op-complete",
+        FileOpResult {
+            op_id: op_id.clone(),
+            success: true,
+            files_processed: progress.files_done,
+            error: None,
+        },
+    );
+
+    cancel_registry.remove(&op_id).await;
+    Ok(ret_id)
+}
+
+#[tauri::command]
+pub async fn move_files(
+    app: AppHandle,
+    sources: Vec<String>,
+    dest: String,
+    strategy: String,
+    cancel_registry: tauri::State<'_, CancelRegistry>,
+    conflict_waiter: tauri::State<'_, ConflictWaiter>,
+) -> Result<String, String> {
+    let (op_id, mut cancel_rx) = cancel_registry.register().await;
+    let dest_path = PathBuf::from(&dest);
+
+    let mut total_bytes: u64 = 0;
+    let mut total_files: u32 = 0;
+    for s in &sources {
+        let p = Path::new(s);
+        if p.is_dir() {
+            let (bytes, files) = calc_dir_size(p).await;
+            total_bytes += bytes;
+            total_files += files;
+        } else if let Ok(meta) = std::fs::metadata(p) {
+            total_bytes += meta.len();
+            total_files += 1;
+        }
+    }
+
+    let mut progress = FileOpProgress {
+        op_id: op_id.clone(),
+        current_file: String::new(),
+        bytes_done: 0,
+        bytes_total: total_bytes,
+        files_done: 0,
+        files_total: total_files,
+        speed_bps: 0,
+        eta_seconds: 0,
+    };
+
+    let mut last_emit = Instant::now();
+    let ret_id = op_id.clone();
+    let waiter_ref = &*conflict_waiter;
+
+    for s in &sources {
+        if *cancel_rx.borrow() {
+            break;
+        }
+        let src_path = PathBuf::from(s);
+        let target = dest_path.join(src_path.file_name().unwrap_or_default());
+
+        let actual_dest = resolve_dest_conflict(
+            &src_path,
+            &target,
+            &app,
+            &op_id,
+            &strategy,
+            waiter_ref,
+        )
+        .await?;
+
+        let Some(final_dest) = actual_dest else {
+            continue;
+        };
+
+        // 尝试同分区 rename（零拷贝）
+        match fs::rename(&src_path, &final_dest).await {
+            Ok(_) => {
+                if src_path.is_dir() {
+                    let (_, files) = calc_dir_size(&final_dest).await;
+                    progress.files_done += files;
+                    progress.bytes_done = progress.bytes_total;
+                } else {
+                    progress.files_done += 1;
+                    if let Ok(meta) = std::fs::metadata(&final_dest) {
+                        progress.bytes_done += meta.len();
+                    }
+                }
+                maybe_emit_progress(&app, &progress, &mut last_emit);
+            }
+            Err(e) => {
+                // 跨分区退化为 copy + delete
+                if e.raw_os_error() == Some(18) || e.to_string().contains("cross-device") {
+                    if src_path.is_dir() {
+                        copy_dir_recursive(
+                            &src_path,
+                            &final_dest,
+                            &app,
+                            &mut progress,
+                            &mut last_emit,
+                            &mut cancel_rx,
+                            &strategy,
+                            waiter_ref,
+                        )
+                        .await?;
+                        fs::remove_dir_all(&src_path)
+                            .await
+                            .map_err(|e| format!("删除源目录失败: {}", e))?;
+                    } else {
+                        copy_file_chunked(
+                            &src_path,
+                            &final_dest,
+                            &app,
+                            &mut progress,
+                            &mut last_emit,
+                            &mut cancel_rx,
+                        )
+                        .await?;
+                        fs::remove_file(&src_path)
+                            .await
+                            .map_err(|e| format!("删除源文件失败: {}", e))?;
+                        progress.files_done += 1;
+                    }
+                } else {
+                    return Err(format!("移动 {} 失败: {}", src_path.display(), e));
+                }
+            }
+        }
+    }
+
+    let _ = app.emit("file-op-progress", progress.clone());
+    let _ = app.emit(
+        "file-op-complete",
+        FileOpResult {
+            op_id: op_id.clone(),
+            success: true,
+            files_processed: progress.files_done,
+            error: None,
+        },
+    );
+
+    cancel_registry.remove(&op_id).await;
+    Ok(ret_id)
+}
+
+#[tauri::command]
+pub async fn delete_files(
+    app: AppHandle,
+    paths: Vec<String>,
+    use_trash: bool,
+    cancel_registry: tauri::State<'_, CancelRegistry>,
+) -> Result<String, String> {
+    let (op_id, cancel_rx) = cancel_registry.register().await;
+    let total = paths.len() as u32;
+
+    let mut progress = FileOpProgress {
+        op_id: op_id.clone(),
+        current_file: String::new(),
+        bytes_done: 0,
+        bytes_total: total as u64,
+        files_done: 0,
+        files_total: total,
+        speed_bps: 0,
+        eta_seconds: 0,
+    };
+
+    let mut last_emit = Instant::now();
+
+    for p_str in &paths {
+        if *cancel_rx.borrow() {
+            break;
+        }
+        let p = PathBuf::from(p_str);
+        progress.current_file = p_str.clone();
+
+        if use_trash {
+            trash::delete(&p).map_err(|e| format!("移入回收站失败 {}: {}", p.display(), e))?;
+        } else if p.is_dir() {
+            fs::remove_dir_all(&p)
+                .await
+                .map_err(|e| format!("删除目录失败 {}: {}", p.display(), e))?;
+        } else {
+            fs::remove_file(&p)
+                .await
+                .map_err(|e| format!("删除文件失败 {}: {}", p.display(), e))?;
+        }
+
+        progress.files_done += 1;
+        progress.bytes_done = progress.files_done as u64;
+        maybe_emit_progress(&app, &progress, &mut last_emit);
+    }
+
+    let _ = app.emit(
+        "file-op-complete",
+        FileOpResult {
+            op_id: op_id.clone(),
+            success: true,
+            files_processed: progress.files_done,
+            error: None,
+        },
+    );
+
+    cancel_registry.remove(&op_id).await;
+    Ok(op_id)
+}
+
+#[tauri::command]
+pub async fn rename_file(old_path: String, new_name: String) -> Result<(), String> {
+    let src = PathBuf::from(&old_path);
+    let parent = src
+        .parent()
+        .ok_or_else(|| "无法获取父目录".to_string())?;
+    let dest = parent.join(&new_name);
+
+    if dest.exists() {
+        return Err(format!("目标名称 '{}' 已存在", new_name));
+    }
+
+    fs::rename(&src, &dest)
+        .await
+        .map_err(|e| format!("重命名失败: {}", e))
+}
+
+#[tauri::command]
+pub async fn create_dir(path: String) -> Result<(), String> {
+    fs::create_dir_all(&path)
+        .await
+        .map_err(|e| format!("创建目录失败: {}", e))
+}
+
+#[tauri::command]
+pub async fn cancel_op(
+    op_id: String,
+    cancel_registry: tauri::State<'_, CancelRegistry>,
+) -> Result<(), String> {
+    if cancel_registry.cancel(&op_id).await {
+        Ok(())
+    } else {
+        Err(format!("操作 {} 不存在或已完成", op_id))
+    }
+}
+
+#[tauri::command]
+pub async fn resolve_conflict(
+    op_id: String,
+    choice: String,
+    conflict_waiter: tauri::State<'_, ConflictWaiter>,
+) -> Result<(), String> {
+    conflict_waiter.resolve(&op_id, &choice).await;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// 测试
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    #[test]
+    fn test_auto_rename_with_extension() {
+        let tmp = TempDir::new().unwrap();
+        let original = tmp.path().join("file.txt");
+        std::fs::write(&original, "data").unwrap();
+
+        let renamed = auto_rename(&original);
+        assert_eq!(renamed.file_name().unwrap().to_str().unwrap(), "file (1).txt");
+    }
+
+    #[test]
+    fn test_auto_rename_without_extension() {
+        let tmp = TempDir::new().unwrap();
+        let original = tmp.path().join("readme");
+        std::fs::write(&original, "data").unwrap();
+
+        let renamed = auto_rename(&original);
+        assert_eq!(renamed.file_name().unwrap().to_str().unwrap(), "readme (1)");
+    }
+
+    #[test]
+    fn test_auto_rename_skips_existing() {
+        let tmp = TempDir::new().unwrap();
+        let original = tmp.path().join("file.txt");
+        let conflict1 = tmp.path().join("file (1).txt");
+        std::fs::write(&original, "a").unwrap();
+        std::fs::write(&conflict1, "b").unwrap();
+
+        let renamed = auto_rename(&original);
+        assert_eq!(renamed.file_name().unwrap().to_str().unwrap(), "file (2).txt");
+    }
+
+    #[tokio::test]
+    async fn test_calc_dir_size() {
+        let tmp = TempDir::new().unwrap();
+        std::fs::write(tmp.path().join("a.txt"), "hello").unwrap();
+        std::fs::write(tmp.path().join("b.txt"), "world!").unwrap();
+        std::fs::create_dir(tmp.path().join("sub")).unwrap();
+        std::fs::write(tmp.path().join("sub/c.txt"), "!").unwrap();
+
+        let (bytes, files) = calc_dir_size(tmp.path()).await;
+        assert_eq!(files, 3);
+        assert_eq!(bytes, 12); // 5 + 6 + 1
+    }
+}

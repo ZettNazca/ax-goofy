@@ -1,23 +1,27 @@
 {
-    "name": "commando-monorepo",
+    "name": "explorasa-monorepo",
     "private": true,
     "scripts": {
-        "dev": "turbo dev",
+        "dev": "pangu",
         "build": "turbo build",
         "test": "turbo test",
         "lint": "turbo lint",
         "clean": "turbo clean",
-        "desktop": "pnpm --filter @commando/desktop dev",
-        "desktop:build": "pnpm --filter @commando/desktop build",
-        "site:dev": "pnpm --filter @commando/site dev",
-        "site:build": "pnpm --filter @commando/site build"
+        "desktop": "pnpm --filter @explorasa/desktop dev",
+        "desktop:build": "pnpm --filter @explorasa/desktop build",
+        "site:dev": "pnpm --filter @explorasa/site dev",
+        "site:build": "pnpm --filter @explorasa/site build"
     },
     "devDependencies": {
+        "@systembug/pangu": "^0.0.13",
         "turbo": "^2"
     },
     "packageManager": "pnpm@10.27.0",
     "pnpm": {
-        "onlyBuiltDependencies": ["@parcel/watcher", "esbuild"]
+        "onlyBuiltDependencies": [
+            "@parcel/watcher",
+            "esbuild"
+        ]
     },
     "engines": {
         "node": ">=18"

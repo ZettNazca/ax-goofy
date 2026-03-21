@@ -1,205 +1,649 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { ColumnDef } from "@tanstack/react-table";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
-import { fetchDirectory } from "../app/fileManagerSlice";
 import {
-    ResizableTable,
-    PathBreadcrumb,
-    DeviceBar,
-    joinPath,
-    formatSize,
-} from "@commando/ui";
-import type { DeviceInfo } from "@commando/ui";
+  fetchDirectory,
+  setActivePaneIndex,
+} from "../app/fileManagerSlice";
+import {
+  ResizableTable,
+  PathBreadcrumb,
+  DeviceBar,
+  CreateDirDialog,
+  CompressDialog,
+  RemoteIndicator,
+  joinPath,
+  formatSize,
+} from "@explorasa/ui";
+import type { DeviceInfo } from "@explorasa/ui";
 import { listDrives } from "../api/tauri-bridge";
+import {
+  isArchiveFile,
+  parseVirtualPath,
+  extractArchive,
+  compressFiles,
+} from "../api/archive-bridge";
+import { useFileOps } from "../hooks/useFileOps";
+import { useKeyboardNav } from "../hooks/useKeyboardNav";
+import type { QuickSearchState } from "../hooks/useKeyboardNav";
+import { openViewer } from "../app/viewerSlice";
+import { openWithDefault } from "../api/viewer-bridge";
+import { openRenameDialog } from "../app/renameSlice";
+import {
+  getActivePreset,
+  type ColumnConfig,
+  type ColorRule,
+} from "../app/configSlice";
+import { isRemotePath, parseRemotePath, disconnectRemote, buildRemotePath } from "../api/remote-bridge";
+import { removeSession } from "../app/remoteSlice";
+
+/* ------------------------------------------------------------------ */
+/*  类型                                                               */
+/* ------------------------------------------------------------------ */
 
 interface FileEntry {
-    name: string;
-    isDirectory: boolean;
-    size?: number;
-    mtime?: number;
+  name: string;
+  isDirectory: boolean;
+  size?: number;
+  mtime?: number;
 }
 
+/* ------------------------------------------------------------------ */
+/*  颜色规则匹配工具函数                                               */
+/* ------------------------------------------------------------------ */
+
+/** 将 glob 模式 "*.{exe,bat}" 转换为正则表达式 */
+const globToRegex = (pattern: string): RegExp => {
+  const escaped = pattern
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    .replace(/\*/g, ".*")
+    .replace(/\?/g, ".");
+
+  const expanded = escaped.replace(/\\\{([^}]+)\\\}/g, (_m, inner: string) => {
+    return `(${inner.split(",").join("|")})`;
+  });
+
+  return new RegExp(`^${expanded}$`, "i");
+};
+
+/** 根据颜色规则匹配文件，返回最高优先级的匹配规则（无匹配返回 undefined） */
+const matchColorRule = (
+  entry: FileEntry,
+  rules: ColorRule[]
+): ColorRule | undefined => {
+  const matched = rules.filter((rule) => {
+    if (rule.matchType === "attribute") {
+      if (rule.attribute === "directory" && entry.isDirectory) return true;
+      if (rule.attribute === "hidden" && entry.name.startsWith(".")) return true;
+      return false;
+    }
+    try {
+      return globToRegex(rule.pattern).test(entry.name);
+    } catch {
+      return false;
+    }
+  });
+  if (matched.length === 0) return undefined;
+  return matched.sort((a, b) => b.priority - a.priority)[0];
+};
+
+/* ------------------------------------------------------------------ */
+/*  QuickSearchOverlay 子组件                                          */
+/* ------------------------------------------------------------------ */
+
+const QuickSearchOverlay: React.FC<QuickSearchState> = ({
+  isActive,
+  query,
+  matchCount,
+}) => {
+  if (!isActive) return null;
+  return (
+    <div className="absolute bottom-1 left-2 right-2 z-20 bg-gray-800/90 dark:bg-gray-700/95 text-white text-sm px-3 py-1.5 rounded-md flex items-center gap-2 shadow-lg">
+      <span className="text-teal-400 font-semibold select-none">搜索:</span>
+      <span className="font-mono tracking-wide">{query}</span>
+      <span className="ml-auto text-gray-400 text-xs">
+        {matchCount} 个匹配
+      </span>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  FilePane 主组件                                                    */
+/* ------------------------------------------------------------------ */
+
 const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
-    const dispatch = useAppDispatch();
-    const pane = useAppSelector((state) => state.fileManager.panes[paneIndex]);
-    const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
-    const contentRef = useRef<HTMLDivElement>(null);
-    const [tableHeight, setTableHeight] = useState<number>(400);
-    const [devices, setDevices] = useState<DeviceInfo[]>([]);
+  const dispatch = useAppDispatch();
+  const pane = useAppSelector((state) => state.fileManager.panes[paneIndex]);
+  const configState = useAppSelector((state) => state.config);
+  const activePreset = useMemo(() => getActivePreset(configState), [configState]);
+  const colorRules = configState.colorRules;
+  const layoutConfig = configState.layout;
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [tableHeight, setTableHeight] = useState<number>(400);
+  const [devices, setDevices] = useState<DeviceInfo[]>([]);
+  const [showCreateDir, setShowCreateDir] = useState(false);
+  const [showCompress, setShowCompress] = useState(false);
+  const [renamingIndex, setRenamingIndex] = useState<number | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        function updateHeight() {
-            if (contentRef.current) {
-                setTableHeight(contentRef.current.clientHeight);
-            }
+  const { doCopy, doMove, doDelete, doRename, doCreateDir } = useFileOps();
+
+  /** 当前路径是否处于归档内部 */
+  const currentVP = parseVirtualPath(pane.currentPath);
+  const isInArchive = currentVP.isArchive;
+
+  /** 当前路径是否为远程路径 */
+  const isRemote = isRemotePath(pane.currentPath);
+  const remoteParsed = isRemote ? parseRemotePath(pane.currentPath) : null;
+  const remoteSession = useAppSelector((state) =>
+    remoteParsed ? state.remote.sessions[remoteParsed.sessionId] : null
+  );
+
+  /** 可见条目（过滤隐藏文件） */
+  const visibleEntries = pane.entries.filter(
+    (entry: FileEntry) => !entry.name.startsWith(".")
+  );
+
+  /** 目录切换时清空选择 */
+  useEffect(() => {
+    setSelectedRowKeys([]);
+  }, [pane.currentPath]);
+
+  /** 获取选中文件的完整路径列表（优先用选中项，否则用光标所在项） */
+  const getSelectedPaths = useCallback(
+    (fallbackCursorIndex?: number): string[] => {
+      const keys =
+        selectedRowKeys.length > 0
+          ? selectedRowKeys
+          : fallbackCursorIndex != null
+            ? [fallbackCursorIndex]
+            : [];
+      return keys
+        .map((key) => {
+          const entry = visibleEntries[key as number];
+          if (!entry || !pane.currentPath) return null;
+          return joinPath(pane.currentPath, entry.name);
+        })
+        .filter(Boolean) as string[];
+    },
+    [selectedRowKeys, visibleEntries, pane.currentPath]
+  );
+
+  /* ---- 键盘导航 hook ---- */
+  const { cursorIndex, setCursorIndex, isFocused, quickSearch, handleKeyDown } =
+    useKeyboardNav({
+      paneIndex,
+      entries: visibleEntries,
+      currentPath: pane.currentPath,
+      selectedRowKeys,
+      onSelectionChange: setSelectedRowKeys,
+      onNavigateToDir: (dirName) => {
+        if (!pane.currentPath) return;
+        const nextPath = joinPath(pane.currentPath, dirName);
+        dispatch(fetchDirectory({ paneIndex, path: nextPath }));
+      },
+      onNavigateToArchive: (fileName) => {
+        if (!pane.currentPath) return;
+        const nextPath = joinPath(pane.currentPath, fileName);
+        dispatch(fetchDirectory({ paneIndex, path: nextPath }));
+      },
+      onNavigateToParent: () => {
+        if (isRemote && remoteParsed) {
+          const remoteParts = remoteParsed.remotePath.split("/").filter(Boolean);
+          if (remoteParts.length > 0) {
+            const parentRemote = "/" + remoteParts.slice(0, -1).join("/");
+            const parentPath = buildRemotePath(remoteParsed.sessionId, parentRemote || "/");
+            dispatch(fetchDirectory({ paneIndex, path: parentPath }));
+          }
+          return;
         }
-        updateHeight();
-        window.addEventListener("resize", updateHeight);
-        return () => window.removeEventListener("resize", updateHeight);
-    }, []);
-
-    useEffect(() => {
-        listDrives().then((data) => {
-            // 只保留逻辑磁盘
-            const filterLogicalDisks = (devices: DeviceInfo[]) =>
-                devices
-                    .map((dev) => ({
-                        ...dev,
-                        mountpoints: dev.mountpoints.filter(
-                            (mp) =>
-                                (mp.path === "/" ||
-                                    mp.path.startsWith("/Volumes/")) &&
-                                !/^\/Volumes\/(Preboot|Recovery|VM)$/.test(
-                                    mp.path
-                                ) &&
-                                !mp.path.startsWith("/System/Volumes/")
-                        ),
-                    }))
-                    .filter((dev) => dev.mountpoints.length > 0);
-            let logicalDisks = filterLogicalDisks(data);
-            // 全局去重挂载点 path
-            const seen = new Set<string>();
-            logicalDisks = logicalDisks
-                .map((dev) => ({
-                    ...dev,
-                    mountpoints: dev.mountpoints.filter((mp) => {
-                        if (seen.has(mp.path)) return false;
-                        seen.add(mp.path);
-                        return true;
-                    }),
-                }))
-                .filter((dev) => dev.mountpoints.length > 0);
-            setDevices(logicalDisks);
-        });
-    }, []);
-
-    const columns: ColumnDef<FileEntry, any>[] = [
-        {
-            id: "name",
-            header: "Name",
-            accessorKey: "name",
-            size: 200,
-            cell: ({ row }) => {
-                const record = row.original;
-                return (
-                    <a
-                        onClick={() => {
-                            if (!pane.currentPath) return;
-                            if (record.isDirectory) {
-                                const nextPath = joinPath(
-                                    pane.currentPath,
-                                    record.name
-                                );
-                                dispatch(
-                                    fetchDirectory({
-                                        paneIndex,
-                                        path: nextPath,
-                                    })
-                                );
-                            }
-                        }}
-                        className="cursor-pointer hover:underline text-blue-700 dark:text-blue-400"
-                    >
-                        {record.name}
-                    </a>
-                );
-            },
-        },
-        {
-            id: "mtime",
-            header: "Date Modified",
-            accessorKey: "mtime",
-            size: 180,
-            cell: ({ row }) => {
-                const mtime = row.original.mtime;
-                if (!mtime) return "";
-                const date = new Date(mtime);
-                return date.toLocaleString();
-            },
-        },
-        {
-            id: "size",
-            header: "Size",
-            accessorKey: "size",
-            size: 100,
-            cell: ({ row }) =>
-                row.original.isDirectory ? "" : formatSize(row.original.size),
-            meta: { align: "right" },
-        },
-        {
-            id: "isDirectory",
-            header: "Type",
-            accessorKey: "isDirectory",
-            size: 100,
-            cell: ({ getValue }) => (getValue() ? "Folder" : "File"),
-        },
-    ];
-
-    const rowSelection = {
-        selectedRowKeys,
-        onChange: (newSelectedRowKeys: React.Key[]) =>
-            setSelectedRowKeys(newSelectedRowKeys),
-    };
-
-    const handleBreadcrumbClick = (index: number) => {
         const parts = pane.currentPath.split(/[\\/]/).filter(Boolean);
-        let newPath = "";
-        if (parts.length > 0) {
-            newPath = "/" + parts.slice(0, index + 1).join("/");
-            if (/^[A-Za-z]:$/.test(parts[0])) {
-                newPath = parts.slice(0, index + 1).join("\\");
-            }
-        } else {
-            newPath = "/";
+        if (parts.length > 1) {
+          const parentPath = "/" + parts.slice(0, -1).join("/");
+          dispatch(fetchDirectory({ paneIndex, path: parentPath }));
         }
-        dispatch(fetchDirectory({ paneIndex, path: newPath }));
-    };
+      },
+      renamingIndex,
+      onStartRename: (idx) => {
+        const entry = visibleEntries[idx];
+        if (entry) {
+          setRenamingIndex(idx);
+          setRenameValue(entry.name);
+        }
+      },
+      onCopy: () => {
+        doCopy(paneIndex, getSelectedPaths(cursorIndex));
+      },
+      onMove: () => {
+        doMove(paneIndex, getSelectedPaths(cursorIndex));
+      },
+      onDelete: (useTrash) => {
+        const paths = getSelectedPaths(cursorIndex);
+        if (paths.length > 0) {
+          const msg = useTrash
+            ? `移到回收站 ${paths.length} 个项目？`
+            : `永久删除 ${paths.length} 个项目？此操作不可恢复。`;
+          if (window.confirm(msg)) {
+            doDelete(paths, useTrash);
+          }
+        }
+      },
+      onCreateDir: () => {
+        setShowCreateDir(true);
+      },
+      onViewFile: (filePath) => {
+        dispatch(openViewer(filePath));
+      },
+      onOpenExternal: (filePath) => {
+        openWithDefault(filePath);
+      },
+      onMultiRename: () => {
+        const paths = getSelectedPaths(cursorIndex);
+        if (paths.length > 0) {
+          dispatch(openRenameDialog(paths));
+        }
+      },
+      containerRef,
+    });
 
-    const handleDeviceClick = (mountPath: string) => {
-        dispatch(fetchDirectory({ paneIndex, path: mountPath }));
-    };
+  /* ---- 表格高度自适应 ---- */
+  useEffect(() => {
+    function updateHeight() {
+      if (contentRef.current) {
+        setTableHeight(contentRef.current.clientHeight);
+      }
+    }
+    updateHeight();
+    window.addEventListener("resize", updateHeight);
+    return () => window.removeEventListener("resize", updateHeight);
+  }, []);
 
-    return (
-        <div className="flex flex-col h-full">
-            {/* DeviceBar 设备栏 */}
-            <DeviceBar
-                devices={devices}
-                currentPath={pane.currentPath}
-                onDeviceClick={handleDeviceClick}
-            />
-            {/* Header/Breadcrumb */}
-            <div className="h-8 border-b border-gray-200 dark:border-gray-700 px-4 flex items-center flex-shrink-0">
-                <PathBreadcrumb
-                    path={pane.currentPath}
-                    onClick={handleBreadcrumbClick}
-                />
-            </div>
-            {/* Content/Table */}
-            <div
-                className="flex-1 min-h-0 overflow-y-auto box-border"
-                ref={contentRef}
-            >
-                <ResizableTable
-                    key={pane.currentPath}
-                    columns={columns}
-                    dataSource={pane.entries
-                        .filter(
-                            (entry: FileEntry) => !entry.name.startsWith(".")
-                        )
-                        .map((entry: FileEntry, idx: number) => ({
-                            ...entry,
-                            key: idx,
-                        }))}
-                    selectedRowKeys={selectedRowKeys}
-                    onRowSelectionChange={setSelectedRowKeys}
-                />
-            </div>
-            {/* Footer/Status Bar */}
-            <div className="flex items-center border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-300 px-4 py-0 h-auto leading-none">
-                {pane.entries.length} items, 已选中 {selectedRowKeys.length} 项
-            </div>
+  /* ---- 加载磁盘设备列表 ---- */
+  useEffect(() => {
+    listDrives().then((data) => {
+      const filterLogicalDisks = (devices: DeviceInfo[]) =>
+        devices
+          .map((dev) => ({
+            ...dev,
+            mountpoints: dev.mountpoints.filter(
+              (mp) =>
+                (mp.path === "/" || mp.path.startsWith("/Volumes/")) &&
+                !/^\/Volumes\/(Preboot|Recovery|VM)$/.test(mp.path) &&
+                !mp.path.startsWith("/System/Volumes/")
+            ),
+          }))
+          .filter((dev) => dev.mountpoints.length > 0);
+      let logicalDisks = filterLogicalDisks(data);
+      const seen = new Set<string>();
+      logicalDisks = logicalDisks
+        .map((dev) => ({
+          ...dev,
+          mountpoints: dev.mountpoints.filter((mp) => {
+            if (seen.has(mp.path)) return false;
+            seen.add(mp.path);
+            return true;
+          }),
+        }))
+        .filter((dev) => dev.mountpoints.length > 0);
+      setDevices(logicalDisks);
+    });
+  }, []);
+
+  /** 就地重命名提交 */
+  const handleRenameSubmit = useCallback(() => {
+    if (renamingIndex === null) return;
+    const entry = visibleEntries[renamingIndex];
+    if (!entry || !pane.currentPath) return;
+    const trimmed = renameValue.trim();
+    if (trimmed && trimmed !== entry.name) {
+      const oldPath = joinPath(pane.currentPath, entry.name);
+      doRename(oldPath, trimmed, paneIndex);
+    }
+    setRenamingIndex(null);
+    setRenameValue("");
+  }, [
+    renamingIndex,
+    renameValue,
+    visibleEntries,
+    pane.currentPath,
+    paneIndex,
+    doRename,
+  ]);
+
+  /* ---- 列定义（根据 Redux configSlice 动态生成） ---- */
+
+  /** 名称列的特殊渲染器（就地重命名 + 归档图标 + 颜色规则） */
+  const renderNameCell = useCallback(
+    (row: { original: FileEntry; index: number }) => {
+      const record = row.original;
+      const idx = row.index;
+
+      if (renamingIndex === idx) {
+        return (
+          <input
+            autoFocus
+            className="w-full px-1 py-0 border border-teal-500 rounded text-sm bg-white dark:bg-gray-700 dark:text-gray-100 focus:outline-none"
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.stopPropagation();
+                handleRenameSubmit();
+              } else if (e.key === "Escape") {
+                setRenamingIndex(null);
+                setRenameValue("");
+              }
+            }}
+            onBlur={handleRenameSubmit}
+          />
+        );
+      }
+
+      const nameIsArchive = !record.isDirectory && isArchiveFile(record.name);
+      const rule = matchColorRule(record, colorRules);
+
+      const colorStyle: React.CSSProperties = rule
+        ? {
+            color: rule.foreground,
+            ...(rule.background ? { backgroundColor: rule.background } : {}),
+          }
+        : {};
+
+      const colorClasses = [
+        rule?.bold ? "font-bold" : "",
+        rule?.italic ? "italic" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      const defaultColorCls = !rule
+        ? nameIsArchive
+          ? "text-amber-600 dark:text-amber-400"
+          : "text-blue-700 dark:text-blue-400"
+        : "";
+
+      return (
+        <a
+          onClick={() => {
+            if (!pane.currentPath) return;
+            if (record.isDirectory || nameIsArchive) {
+              const nextPath = joinPath(pane.currentPath, record.name);
+              dispatch(fetchDirectory({ paneIndex, path: nextPath }));
+            }
+          }}
+          className={`cursor-pointer hover:underline ${defaultColorCls} ${colorClasses}`}
+          style={colorStyle}
+        >
+          {nameIsArchive && "\uD83D\uDCE6 "}
+          {record.name}
+        </a>
+      );
+    },
+    [renamingIndex, renameValue, handleRenameSubmit, colorRules, pane.currentPath, dispatch, paneIndex]
+  );
+
+  /** 根据 ColumnConfig 生成 TanStack ColumnDef */
+  const buildColumnDef = useCallback(
+    (colCfg: ColumnConfig): ColumnDef<FileEntry, any> => {
+      const base: Partial<ColumnDef<FileEntry, any>> = {
+        id: colCfg.id,
+        header: colCfg.label,
+        size: colCfg.width,
+      };
+
+      switch (colCfg.id) {
+        case "name":
+          return {
+            ...base,
+            accessorKey: "name",
+            cell: ({ row }) => renderNameCell(row),
+          } as ColumnDef<FileEntry, any>;
+
+        case "mtime":
+          return {
+            ...base,
+            accessorKey: "mtime",
+            cell: ({ row }) => {
+              const mtime = row.original.mtime;
+              return mtime ? new Date(mtime).toLocaleString() : "";
+            },
+          } as ColumnDef<FileEntry, any>;
+
+        case "size":
+          return {
+            ...base,
+            accessorKey: "size",
+            cell: ({ row }) =>
+              row.original.isDirectory ? "" : formatSize(row.original.size),
+            meta: { align: "right" },
+          } as ColumnDef<FileEntry, any>;
+
+        case "type":
+          return {
+            ...base,
+            accessorKey: "isDirectory",
+            cell: ({ getValue }) =>
+              (getValue() as boolean) ? "Folder" : "File",
+          } as ColumnDef<FileEntry, any>;
+
+        case "ext":
+          return {
+            ...base,
+            accessorFn: (row: FileEntry) => {
+              const dotIdx = row.name.lastIndexOf(".");
+              return dotIdx > 0 ? row.name.slice(dotIdx + 1) : "";
+            },
+          } as ColumnDef<FileEntry, any>;
+
+        case "permissions":
+          return {
+            ...base,
+            accessorKey: "permissions",
+            cell: () => "-",
+          } as ColumnDef<FileEntry, any>;
+
+        case "owner":
+          return {
+            ...base,
+            accessorKey: "owner",
+            cell: () => "-",
+          } as ColumnDef<FileEntry, any>;
+
+        default:
+          return {
+            ...base,
+            accessorKey: colCfg.accessor,
+          } as ColumnDef<FileEntry, any>;
+      }
+    },
+    [renderNameCell]
+  );
+
+  const columns: ColumnDef<FileEntry, any>[] = useMemo(
+    () =>
+      activePreset.columns
+        .filter((c) => c.visible)
+        .map(buildColumnDef),
+    [activePreset, buildColumnDef]
+  );
+
+  /* ---- 面包屑导航 ---- */
+  const handleBreadcrumbClick = (index: number) => {
+    const parts = pane.currentPath.split(/[\\/]/).filter(Boolean);
+    let newPath = "";
+    if (parts.length > 0) {
+      newPath = "/" + parts.slice(0, index + 1).join("/");
+      if (/^[A-Za-z]:$/.test(parts[0])) {
+        newPath = parts.slice(0, index + 1).join("\\");
+      }
+    } else {
+      newPath = "/";
+    }
+    dispatch(fetchDirectory({ paneIndex, path: newPath }));
+  };
+
+  /* ---- 设备栏点击 ---- */
+  const handleDeviceClick = (mountPath: string) => {
+    dispatch(fetchDirectory({ paneIndex, path: mountPath }));
+  };
+
+  /* ---- 焦点指示器样式 ---- */
+  const focusRingCls = isFocused
+    ? "ring-2 ring-teal-500 dark:ring-teal-400"
+    : "ring-1 ring-gray-300 dark:ring-gray-600";
+
+  /* ---- 点击窗格任意位置时激活 ---- */
+  const handleFocus = useCallback(() => {
+    if (!isFocused) {
+      dispatch(setActivePaneIndex(paneIndex));
+    }
+  }, [isFocused, dispatch, paneIndex]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`flex flex-col h-full outline-none rounded transition-shadow ${focusRingCls}`}
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      onFocus={handleFocus}
+    >
+      {layoutConfig.showDriveButtons && (
+        <DeviceBar
+          devices={devices}
+          currentPath={pane.currentPath}
+          onDeviceClick={handleDeviceClick}
+        />
+      )}
+      <div className="h-8 border-b border-gray-200 dark:border-gray-700 px-4 flex items-center flex-shrink-0 gap-2">
+        {isRemote && remoteSession && (
+          <RemoteIndicator
+            connected={remoteSession.connected}
+            protocol={remoteSession.protocol}
+            host={remoteSession.host}
+            onDisconnect={() => {
+              if (remoteParsed) {
+                disconnectRemote(remoteParsed.sessionId).catch(() => {});
+                dispatch(removeSession(remoteParsed.sessionId));
+              }
+            }}
+          />
+        )}
+        <PathBreadcrumb
+          path={isRemote && remoteParsed ? remoteParsed.remotePath : pane.currentPath}
+          onClick={handleBreadcrumbClick}
+        />
+      </div>
+
+      {/* 文件列表区域（含快速搜索浮层） */}
+      <div className="flex-1 min-h-0 relative" ref={contentRef}>
+        <div className="overflow-y-auto h-full box-border">
+          <ResizableTable
+            key={pane.currentPath}
+            columns={columns}
+            dataSource={visibleEntries.map(
+              (entry: FileEntry, idx: number) => ({
+                ...entry,
+                key: idx,
+              })
+            )}
+            selectedRowKeys={selectedRowKeys}
+            onRowSelectionChange={setSelectedRowKeys}
+            cursorIndex={cursorIndex}
+            isFocused={isFocused}
+            onRowClick={setCursorIndex}
+          />
         </div>
-    );
+        <QuickSearchOverlay {...quickSearch} />
+      </div>
+
+      {/* 底部状态栏 */}
+      <div className="flex items-center border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-300 px-4 py-0 h-auto leading-none">
+        <span>{pane.entries.length} items, 已选中 {selectedRowKeys.length} 项</span>
+        {isInArchive && (
+          <span className="ml-2 text-amber-500 dark:text-amber-400">
+            [归档浏览]
+          </span>
+        )}
+        {isRemote && (
+          <span className="ml-2 text-teal-500 dark:text-teal-400">
+            [远程]
+          </span>
+        )}
+        <span className="ml-auto flex gap-1">
+          {/* 归档内 F5 提取按钮 */}
+          {isInArchive && (
+            <button
+              className="px-2 py-0.5 rounded text-xs bg-teal-500 hover:bg-teal-600 text-white transition-colors"
+              onClick={() => {
+                const destPath = prompt("解压目标路径:", "/tmp");
+                if (!destPath) return;
+                const selected = getSelectedPaths(cursorIndex);
+                const archiveInnerPaths = selected.map((p) => {
+                  const vp = parseVirtualPath(p);
+                  return vp.innerDir || "";
+                }).filter(Boolean);
+                extractArchive(
+                  currentVP.archivePath,
+                  destPath,
+                  archiveInnerPaths.length > 0 ? archiveInnerPaths : undefined
+                ).then(() => {
+                  window.alert("解压完成");
+                }).catch((err) => {
+                  window.alert(`解压失败: ${err}`);
+                });
+              }}
+            >
+              解压
+            </button>
+          )}
+          {/* 压缩按钮（仅在真实目录中且有选中项时显示） */}
+          {!isInArchive && selectedRowKeys.length > 0 && (
+            <button
+              className="px-2 py-0.5 rounded text-xs bg-teal-500 hover:bg-teal-600 text-white transition-colors"
+              onClick={() => setShowCompress(true)}
+            >
+              打包
+            </button>
+          )}
+        </span>
+      </div>
+
+      {/* F7 新建文件夹对话框 */}
+      {showCreateDir && (
+        <CreateDirDialog
+          currentPath={pane.currentPath}
+          onCreate={(name) => {
+            doCreateDir(pane.currentPath, name, paneIndex);
+            setShowCreateDir(false);
+          }}
+          onCancel={() => setShowCreateDir(false)}
+        />
+      )}
+
+      {/* 打包对话框 */}
+      {showCompress && (
+        <CompressDialog
+          files={getSelectedPaths(cursorIndex)}
+          defaultDir={pane.currentPath}
+          onConfirm={({ archivePath, format }) => {
+            const sources = getSelectedPaths(cursorIndex);
+            compressFiles(sources, archivePath, format)
+              .then(() => {
+                setShowCompress(false);
+                dispatch(fetchDirectory({ paneIndex, path: pane.currentPath }));
+              })
+              .catch((err) => {
+                window.alert(`打包失败: ${err}`);
+              });
+          }}
+          onCancel={() => setShowCompress(false)}
+        />
+      )}
+    </div>
+  );
 };
 
 export default FilePane;

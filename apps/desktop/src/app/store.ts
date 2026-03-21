@@ -1,9 +1,29 @@
 import { configureStore } from "@reduxjs/toolkit";
 import fileManagerReducer from "./fileManagerSlice";
+import fileOpsReducer from "./fileOpsSlice";
+import searchReducer from "./searchSlice";
+import tabsReducer from "./tabsSlice";
+import commandBarReducer from "./commandBarSlice";
+import bookmarkReducer from "./bookmarkSlice";
+import viewerReducer from "./viewerSlice";
+import renameReducer from "./renameSlice";
+import configReducer from "./configSlice";
+import syncReducer from "./syncSlice";
+import remoteReducer from "./remoteSlice";
 
 const store = configureStore({
     reducer: {
         fileManager: fileManagerReducer,
+        fileOps: fileOpsReducer,
+        search: searchReducer,
+        tabs: tabsReducer,
+        commandBar: commandBarReducer,
+        bookmarks: bookmarkReducer,
+        viewer: viewerReducer,
+        rename: renameReducer,
+        config: configReducer,
+        sync: syncReducer,
+        remote: remoteReducer,
     },
 });
 
