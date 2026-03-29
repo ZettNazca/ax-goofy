@@ -143,7 +143,7 @@ const App: React.FC = () => {
     doResolveConflict,
     performFileOpUndo,
     refreshBothPanes,
-  } = useFileOps();
+  } = useFileOps({ subscribeFileOpEvents: true });
 
   const cmdBar = useCommandBar();
 

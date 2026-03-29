@@ -4,10 +4,23 @@
 | ----------- | ------------------------------------------ |
 | **RFC**     | 007                                        |
 | **Title**   | Command Line Bar                           |
-| **Status**  | Draft                                      |
+| **Status**  | Closed (implemented; archived under `docs/rfc/completed/`; evidence below) |
 | **Created** | 2026-03-15                                 |
 | **Author**  | Explorasa Team                              |
 | **Project** | Explorasa (Total Commander Clone)           |
+
+---
+
+## 结案与归档（2026-03-28）/ Closure
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 3 本 RFC 为 ✅。
+
+| Deliverable | Code evidence |
+|-------------|---------------|
+| `execute_command` / `kill_process` / `open_terminal` | `apps/desktop/src-tauri/src/lib.rs`; `apps/desktop/src-tauri/src/commands/shell_commands.rs`; `apps/desktop/src/api/shell-bridge.ts` |
+| 命令栏 UI | `apps/desktop/src/app/commandBarSlice.ts`; `apps/desktop/src/hooks/useCommandBar.ts`; `packages/ui/src/CommandBar.tsx`（内含 `OutputPanel`） |
+
+**与原文清单的差异**：**无** `list_completions` 与独立 **CompletionPopup**；命令历史 **仅 Redux 内存**，**无** `tauri-plugin-store` 跨会话持久化；`useCommandBar.ts` 内部分快捷键/插入文件标注为 P1 未做者以代码注释为准。
 
 ---
 

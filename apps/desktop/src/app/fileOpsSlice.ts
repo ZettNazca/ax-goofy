@@ -98,6 +98,11 @@ const fileOpsSlice = createSlice({
       action: PayloadAction<{ id: string; type: FileOpType }>
     ) {
       const { id, type: opType } = action.payload;
+      // App + 两个 FilePane 各调用一次 useFileOps，会重复订阅 `file-op-started`；
+      // 第二次 startOperation 会把已由 file-op-progress 写好的进度清零，必须忽略重复注册。
+      if (state.activeOperations[id]) {
+        return;
+      }
       state.activeOperations[id] = {
         id,
         type: opType,

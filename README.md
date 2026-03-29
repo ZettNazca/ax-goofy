@@ -16,7 +16,7 @@
 
 ## RFC 与协作
 
-- 功能规格：`docs/rfc/`（约定见 `docs/rfc/README.md`；进度见根目录 `ROADMAP.md`）
+- 功能规格：`docs/rfc/`（`NNN-kebab-case-title.md`）；进度见根目录 `ROADMAP.md`
 - 进度：`ROADMAP.md` · `TASK_TRACKING.md`
 - **AI / Cursor**：[AGENTS.md](AGENTS.md)
 

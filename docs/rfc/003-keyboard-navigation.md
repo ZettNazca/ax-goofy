@@ -4,12 +4,25 @@
 | ---------- | ------------------------------------- |
 | **编号**   | RFC-003                               |
 | **标题**   | Keyboard Navigation & Shortcuts       |
-| **状态**   | Draft                                 |
+| **状态**   | 已结案（归档于 `docs/rfc/completed/`，证据见下节） |
 | **阶段**   | Phase 1 — Foundation                  |
 | **作者**   | Explorasa Core Team                    |
 | **创建日期** | 2026-03-15                          |
 | **最后更新** | 2026-03-15                          |
 | **依赖**   | RFC-001（功能键触发文件操作）           |
+
+---
+
+## 结案与归档（2026-03-28）
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 1 本 RFC 为 ✅。**已按仓库代码核对**。
+
+| 交付项 | 代码证据 |
+|--------|----------|
+| 窗格内键盘导航、快速搜索、与文件操作键联动 | `apps/desktop/src/hooks/useKeyboardNav.ts`；`apps/desktop/src/components/FilePane.tsx` |
+| 全局撤销（与 TC  parity） | **RFC-013**：`App.tsx`；`fileOpsSlice` |
+
+**与原文的差异**：**无** `apps/desktop/src/common/keyboardMap.ts`；**无** `keyboardSlice` 与 `store.ts` 注册；未采用「`useKeyboardHandler` 在 `App.tsx` 全局挂载」的拆分方式，逻辑集中在 **`useKeyboardNav` + `FilePane`**。
 
 ---
 

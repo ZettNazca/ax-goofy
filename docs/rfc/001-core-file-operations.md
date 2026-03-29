@@ -4,12 +4,76 @@
 | ---------- | --------------------------- |
 | **编号**   | RFC-001                     |
 | **标题**   | Core File Operations        |
-| **状态**   | Draft                       |
+| **状态**   | 已结案（产品已交付；**非**正文逐字等价，对照见下节） |
 | **阶段**   | Phase 1 — Foundation        |
 | **作者**   | Explorasa Core Team          |
 | **创建日期** | 2026-03-15                |
 | **最后更新** | 2026-03-28                |
 | **依赖**   | 无                          |
+
+---
+
+## 结案与实现对照（2026-03-28）
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 1 为 ✅。本节按 **RFC 正文语句** 对照当前仓库；**✅** 已实现，**⚠️** 部分一致，**❌** 未实现或与文不符。证据路径便于代码审查。
+
+### Summary / Goals（P0）
+
+| RFC 陈述 | 结论 | 证据或说明 |
+|----------|------|------------|
+| F5 复制到对窗 | ✅ | `useKeyboardNav.ts`（`F5` → `onCopy`）；`useFileOps.ts` `doCopy` |
+| F6 移动 | ✅ | `F6`（非 Shift）→ `onMove` |
+| F7 新建文件夹 | ✅ | `F7` → `onCreateDir`；`FilePane` 对话框 |
+| F8 / Del 删除；回收站或永久删除 | ✅ | `F8`/`Delete`：`onDelete(!shiftKey)` → `useTrash`；**Shift+Del** 永久删除与 RFC「Shift+Del」一致 |
+| Shift+F6 就地重命名 | ⚠️ | 行为有，按键为 **Shift+F6** 在文中一致，但代码绑定为 **`F6` + `shiftKey`**（即 Shift+F6）；见 `useKeyboardNav.ts` |
+| 进度对话框：当前文件、**双进度条**（当前文件+整体）、速度、ETA、取消 | ✅ | `ProgressDialog.tsx`：文件数进度条 + 字节进度条（删除时无字节条）；速度/ETA/取消均有 |
+| 冲突：覆盖 / 跳过 / 自动重命名 | ✅ | `ConflictDialog.tsx`；`resolve_conflict` / `file_ops.rs` `auto_rename`（`file (1).txt` 形式，见单测） |
+| 冲突「全部应用」 | ⚠️ | 有 **全部覆盖**、**全部跳过**；**无「全部自动重命名」**按钮 |
+| 递归复制/移动/删除 | ✅ | `copy_dir_recursive` 等（`file_ops.rs`） |
+
+### Goals（P1）
+
+| RFC 陈述 | 结论 | 证据或说明 |
+|----------|------|------------|
+| 操作队列 + 可查看状态 | ✅ | `fileOpsSlice.pendingQueue`；`TransferQueuePanel.tsx`（RFC-013 命名，非 `OperationQueue.tsx`） |
+| 取消进行中操作 | ✅ | `cancel_op` + `CancelRegistry`（`watch` 通道，非正文 `CancellationToken` 字面）；`ProgressDialog` 取消 |
+| 完成后刷新目标（源）列表 | ✅ | `App.tsx`：`activeOperations` 清空时 `refreshBothPanes()` |
+
+### Goals（P2）
+
+| RFC 陈述 | 结论 | 证据或说明 |
+|----------|------|------------|
+| 撤销（Ctrl+Z） | ✅ | `performFileOpUndo`、`fileOpUndoStack`（**RFC-013**；与 `App.tsx` 快捷键） |
+| 操作审计日志 | ❌ | 无持久化/结构化「操作日志」实现 |
+
+### Proposed Solution / 设计细节
+
+| RFC 陈述 | 结论 | 证据或说明 |
+|----------|------|------------|
+| `file-op-progress` / `file-op-conflict` 事件 | ✅ | `file_ops.rs` emit；`file-ops-bridge.ts` listen |
+| 进度限流 ~100ms | ✅ | `PROGRESS_INTERVAL_MS = 100`（`file_ops.rs`） |
+| 大文件分块（如 64KB） | ✅ | `copy_file_chunked` 内缓冲读写在 `file_ops.rs` |
+| 跨分区 move → copy+delete | ✅ | `rename` 失败且 `cross-device` / raw 18（`file_ops.rs`） |
+| 风险表：符号链接递归防循环（inode 集合） | ❌ | `file_ops.rs` **未**见 `symlink`/`inode` 去环逻辑 |
+| Redux 草稿中的 `history: CompletedOperation[]` 等 | ⚠️ | 实际状态在 `fileOpsSlice.ts`（`activeOperations`、`pendingQueue`、`fileOpUndoStack` 等），结构与正文伪代码不完全相同 |
+
+### 实施检查清单（§ Implementation Details）
+
+| 项 | 结论 | 说明 |
+|----|------|------|
+| 1–7 Rust 命令与注册 | ✅ | `lib.rs` + `file_ops.rs` |
+| 8–9 前端 slice + bridge | ✅ | `fileOpsSlice.ts`、`file-ops-bridge.ts` |
+| 10–11 Progress / Conflict | ✅ | `packages/ui` |
+| 12 `OperationQueue` 组件 | ⚠️ | **`TransferQueuePanel.tsx`** 承担队列 UI |
+| 13 FilePane 快捷键 | ✅ | `FilePane` + `useKeyboardNav` |
+| 14 完成后刷新 | ✅ | 见上 |
+| 15 Rust 单测 | ✅ | `file_ops.rs` `#[cfg(test)]`（含 `auto_rename`） |
+| 16 React 测 | ⚠️ | 有 `ProgressDialog`/`ConflictDialog`/`fileOpsSlice` 等测试；**未**声称覆盖 reducer 全部分支 |
+| 17 Playwright Tauri E2E | ❌ | `e2e/example.spec.ts` **`test.skip`** |
+
+### 核心代码索引（复查用）
+
+`apps/desktop/src-tauri/src/lib.rs`、`commands/file_ops.rs` · `apps/desktop/src/app/fileOpsSlice.ts` · `hooks/useFileOps.ts` · `hooks/useKeyboardNav.ts` · `api/file-ops-bridge.ts` · `App.tsx`（刷新与 Ctrl+Z）· `packages/ui/ProgressDialog.tsx` · `packages/ui/ConflictDialog.tsx` · `components/TransferQueuePanel.tsx`
 
 ---
 

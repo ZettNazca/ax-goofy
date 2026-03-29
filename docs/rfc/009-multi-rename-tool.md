@@ -4,10 +4,21 @@
 | ---------- | --------------------------- |
 | **编号**   | RFC-009                     |
 | **标题**   | Multi-Rename Tool           |
-| **状态**   | Draft                       |
+| **状态**   | 已结案（归档于 `docs/rfc/completed/`，证据见下节） |
 | **作者**   | Explorasa Core Team          |
 | **创建日期** | 2026-03-15                |
 | **最后更新** | 2026-03-15                |
+
+---
+
+## 结案与归档（2026-03-28）
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 3 本 RFC 为 ✅。
+
+| 交付项 | 代码证据 |
+|--------|----------|
+| `preview_rename` / `execute_rename` / `undo_last_rename` | `apps/desktop/src-tauri/src/lib.rs`；`apps/desktop/src-tauri/src/commands/rename_commands.rs` |
+| 前端 | `apps/desktop/src/app/renameSlice.ts`；`apps/desktop/src/api/rename-bridge.ts`；`packages/ui/src/MultiRenameDialog.tsx` |
 
 ---
 

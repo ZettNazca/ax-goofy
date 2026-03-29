@@ -4,7 +4,7 @@
 | ------------ | --------------------------------------- |
 | **编号**     | RFC-014                                 |
 | **标题**     | Home Directory & Startup Path Defaults  |
-| **状态**     | Draft                                   |
+| **状态**     | 进行中（P0 主线已落地；见下方 Implementation 勾选） |
 | **阶段**     | Phase 5 — Parity / UX                   |
 | **作者**     | Explorasa Core Team                     |
 | **创建日期** | 2026-03-28                              |
@@ -74,14 +74,14 @@ effectiveDir(activeTabPath: string, homeDir: string | null): string
 
 ### 启动与 Redux
 
-- [ ] `App`（或专用 hook）中 bootstrap：**restore 后**再按活动标签路径加载；空 → home → `/`。
-- [ ] `getHomeDir` **reject** 时仍能加载列表（回退 `/`），且不阻塞书签/配置加载。
-- [ ] `homeDir` 存入 React state，供对话框 fallbacks 使用；**`useState` 须从 `react` 正确导入**。
+- [x] `App`（或专用 hook）中 bootstrap：**restore 后**再按活动标签路径加载；空 → home → `/`。（`apps/desktop/src/App.tsx`：`bootstrapPanes`）
+- [x] `getHomeDir` **reject** 时仍能加载列表（回退 `/`），且不阻塞书签/配置加载。（`getHomeDir().catch(() => '/')`）
+- [x] `homeDir` 存入 React state，供对话框 fallbacks 使用；**`useState` 须从 `react` 正确导入**。
 
 ### 对话框与快捷键打开的 UI
 
-- [ ] 搜索 `initialDir`、书签 `currentPath`、同步 `leftDir`/`rightDir` 使用 **`pane*FallbackPath`**（或等价 `effectiveDir`）。
-- [ ] 新增任何「需要初始目录」的 UI 复用同一规则（避免再出现硬编码 `"/"` 作为第一 fallback）。
+- [x] 搜索 `initialDir`、书签 `currentPath`、同步 `leftDir`/`rightDir` 使用 **`pane*FallbackPath`**（或等价 `effectiveDir`）。（`pane0FallbackPath` / `pane1FallbackPath`）
+- [ ] 新增任何「需要初始目录」的 UI 复用同一规则（避免再出现硬编码 `"/"` 作为第一 fallback）。（治理项：后续功能接入时须自查）
 
 ### P1：原生选择器
 
@@ -95,8 +95,8 @@ effectiveDir(activeTabPath: string, homeDir: string | null): string
 
 ### 交付同步
 
-- [ ] 根目录 `ROADMAP.md`：RFC-014 行存在且状态与实现进度一致。
-- [ ] 主要交付完成后更新本文 **最后更新** 与 **状态**。
+- [x] 根目录 `ROADMAP.md`：RFC-014 行存在且状态与实现进度一致。
+- [x] 本文 **最后更新** 与 **状态** 已与当前实现同步（P1/P2 仍以 `[ ]` 为准）。
 
 ---
 

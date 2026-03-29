@@ -50,6 +50,15 @@ pub struct FileOpResult {
     pub error: Option<String>,
 }
 
+/// 通知前端立即注册活跃操作（须在首条 `file-op-progress` 之前发出，避免 Redux 无 opId 丢弃进度）
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileOpStarted {
+    pub op_id: String,
+    #[serde(rename = "type")]
+    pub op_type: String,
+}
+
 /// 全局取消令牌注册表
 pub struct CancelRegistry {
     tokens: RwLock<HashMap<String, tokio::sync::watch::Sender<bool>>>,
@@ -415,6 +424,14 @@ pub async fn copy_files(
         eta_seconds: 0,
     };
 
+    let _ = app.emit(
+        "file-op-started",
+        FileOpStarted {
+            op_id: op_id.clone(),
+            op_type: "copy".into(),
+        },
+    );
+    let _ = app.emit("file-op-progress", progress.clone());
     let mut last_emit = Instant::now();
     let ret_id = op_id.clone();
     let waiter_ref = &*conflict_waiter;
@@ -516,6 +533,14 @@ pub async fn move_files(
         eta_seconds: 0,
     };
 
+    let _ = app.emit(
+        "file-op-started",
+        FileOpStarted {
+            op_id: op_id.clone(),
+            op_type: "move".into(),
+        },
+    );
+    let _ = app.emit("file-op-progress", progress.clone());
     let mut last_emit = Instant::now();
     let ret_id = op_id.clone();
     let waiter_ref = &*conflict_waiter;
@@ -632,6 +657,14 @@ pub async fn delete_files(
         eta_seconds: 0,
     };
 
+    let _ = app.emit(
+        "file-op-started",
+        FileOpStarted {
+            op_id: op_id.clone(),
+            op_type: "delete".into(),
+        },
+    );
+    let _ = app.emit("file-op-progress", progress.clone());
     let mut last_emit = Instant::now();
 
     for p_str in &paths {

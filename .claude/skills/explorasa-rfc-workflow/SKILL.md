@@ -3,7 +3,7 @@ name: explorasa-rfc-workflow
 description: >-
   Creates and updates Explorasa RFC documents under docs/rfc; keeps root ROADMAP.md
   as the single source of truth for RFC progress (✅/🔨/⏳); syncs TASK_TRACKING.md.
-  No central index file—conventions live in docs/rfc/README.md. Use when the user
+  No central index file; naming and doc duties are defined in this skill. Use when the user
   mentions RFC, ROADMAP.md, 需求文档, roadmap, TASK_TRACKING, docs/rfc, 实现某 RFC,
   新建 RFC, 更新路线图, or feature specification for Explorasa / Total Commander clone.
 ---
@@ -19,8 +19,7 @@ description: >-
 | 路径 | 用途 |
 |------|------|
 | 仓库根目录 **`ROADMAP.md`** | **唯一权威进度表**：各 RFC 状态（✅/🔨/⏳）、阶段、备注。**回答「进度」只认此文件。** |
-| `docs/rfc/README.md` | RFC **目录约定**（命名、元数据、正文结构、`assets/`）；**不是**进度表。 |
-| `docs/rfc/NNN-kebab-title.md` | 单个 RFC 规格正文；**依赖**写在各篇元数据与 Dependencies 节。 |
+| `docs/rfc/NNN-kebab-title.md` | 单个 RFC 规格正文；**依赖**写在各篇元数据与 Dependencies 节。文件名三位编号与 **`ROADMAP.md`** 一致；文首元数据表含编号、标题、状态、阶段、作者、创建/最后更新、依赖；正文建议含 Summary、Context、Goals、Proposed Solution、Implementation Details（含检查清单）、Alternatives、Risks、Testing、Dependencies。 |
 | `docs/rfc/assets/` | RFC 配图、流程图等资源 |
 | 仓库根目录 `TASK_TRACKING.md` | **当前冲刺**：正在实现的 RFC 的检查清单与日期备注 |
 
@@ -58,7 +57,7 @@ description: >-
 ## 新建 RFC 步骤
 
 1. 打开根目录 **`ROADMAP.md`**，结合 `docs/rfc/` 下已有 `NNN-*.md`，确定下一 **NNN** 与 **Phase**。
-2. 新建 `docs/rfc/NNN-kebab-case-title.md`（命名见 **`docs/rfc/README.md`**）。
+2. 新建 `docs/rfc/NNN-kebab-case-title.md`（命名与上表一致）。
 3. 文首元数据表：编号、标题、状态（默认 Draft）、阶段、作者、创建日期、最后更新、**依赖**
 4. 正文建议章节：Summary、Context / Problem、Goals、Proposed Solution、Implementation Details（含检查清单）、Alternatives、Risks、Testing Strategy、Dependencies。
 5. 在 **`ROADMAP.md`** 进度表中**增加一行**（初始 ⏳）。

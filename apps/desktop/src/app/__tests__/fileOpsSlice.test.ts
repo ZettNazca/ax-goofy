@@ -25,6 +25,26 @@ describe("fileOpsSlice", () => {
     expect(state.activeOperations[opId].progress.opId).toBe(opId);
   });
 
+  it("重复 startOperation 同 id 不覆盖已有进度（多处订阅 file-op-started 时）", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "copy" }));
+    state = fileOpsReducer(
+      state,
+      updateProgress({
+        opId,
+        currentFile: "/tmp/x",
+        bytesDone: 50,
+        bytesTotal: 100,
+        filesDone: 1,
+        filesTotal: 2,
+        speedBps: 10,
+        etaSeconds: 5,
+      }),
+    );
+    state = fileOpsReducer(state, startOperation({ id: opId, type: "copy" }));
+    expect(state.activeOperations[opId].progress.bytesDone).toBe(50);
+    expect(state.activeOperations[opId].progress.filesTotal).toBe(2);
+  });
+
   it("updateProgress 更新进度", () => {
     let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "move" }));
     state = fileOpsReducer(

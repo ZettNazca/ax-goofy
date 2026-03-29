@@ -4,10 +4,23 @@
 | ---------- | --------------------------- |
 | **编号**   | RFC-008                     |
 | **标题**   | Bookmarks & Favorites       |
-| **状态**   | Draft                       |
+| **状态**   | 已结案（归档于 `docs/rfc/completed/`，证据见下节） |
 | **作者**   | Explorasa Core Team          |
 | **创建日期** | 2026-03-15                |
 | **最后更新** | 2026-03-15                |
+
+---
+
+## 结案与归档（2026-03-28）
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 3 本 RFC 为 ✅。**已按仓库代码核对**。
+
+| 交付项 | 代码证据 |
+|--------|----------|
+| `load_bookmarks` / `save_bookmarks` / `import_bookmarks` / `export_bookmarks` / `validate_bookmark_path` | `apps/desktop/src-tauri/src/lib.rs`；`apps/desktop/src-tauri/src/commands/bookmark_commands.rs` |
+| 前端 | `apps/desktop/src/app/bookmarkSlice.ts`；`apps/desktop/src/App.tsx`（书签相关 UI 与快捷键） |
+
+**与原文的差异**：持久化为 **应用数据目录下 JSON**，**非** `tauri-plugin-store` 方案（若正文曾写 store，以本节为准）。
 
 ---
 

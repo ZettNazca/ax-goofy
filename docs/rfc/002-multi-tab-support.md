@@ -4,12 +4,26 @@
 | ---------- | --------------------------- |
 | **编号**   | RFC-002                     |
 | **标题**   | Multi-Tab Support           |
-| **状态**   | Draft                       |
+| **状态**   | 已结案（归档于 `docs/rfc/completed/`，证据见下节） |
 | **阶段**   | Phase 1 — Foundation        |
 | **作者**   | Explorasa Core Team          |
 | **创建日期** | 2026-03-15                |
 | **最后更新** | 2026-03-15                |
 | **依赖**   | 无                          |
+
+---
+
+## 结案与归档（2026-03-28）
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 1 本 RFC 为 ✅。**已按仓库代码核对**。
+
+| 交付项 | 代码证据 |
+|--------|----------|
+| `tabsSlice`、活动标签选择器 | `apps/desktop/src/app/tabsSlice.ts`；`apps/desktop/src/app/store.ts` |
+| `TabBar` / 窗格集成 | `packages/ui/src/TabBar.tsx`；`apps/desktop/src/components/FilePane.tsx` |
+| 会话持久化 | `apps/desktop/src/hooks/useTabPersistence.ts`；**`localStorage` 键 `explorasa-tabs-v1`** |
+
+**与原文的差异**：**未**使用 `tauri-plugin-store`；**无** Rust 命令 `save_tabs` / `load_tabs`（持久化由前端 `localStorage` 完成）。
 
 ---
 

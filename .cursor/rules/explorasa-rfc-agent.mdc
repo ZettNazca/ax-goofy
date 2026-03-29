@@ -13,7 +13,7 @@ alwaysApply: false
    - `.cursor/skills/explorasa-rfc-management/SKILL.md` — Claude 操作顺序与用户意图映射  
    - `.cursor/skills/explorasa-rfc-workflow/SKILL.md` — RFC / ROADMAP / TASK_TRACKING 的规范细节与步骤
 
-2. **读上下文**：**先**根目录 **`ROADMAP.md`**（进度真相），再 `TASK_TRACKING.md`、相关 `docs/rfc/NNN-*.md`。目录约定见 **`docs/rfc/README.md`**（已无 `000-roadmap` 总索引文件）。
+2. **读上下文**：**先**根目录 **`ROADMAP.md`**（进度真相），再 `TASK_TRACKING.md`、相关 `docs/rfc/NNN-*.md`。RFC 命名与文档职责见 **`explorasa-rfc-workflow`**（无 `docs/rfc/README.md`、无 `000-roadmap` 总索引）。
 
 3. **工作后同步文档**（按技能「何时更新什么」）：
    - 新建或重大修改 RFC → 更新根目录 **`ROADMAP.md`** 与对应 **`docs/rfc/NNN-*.md`**

@@ -4,10 +4,22 @@
 | ----------- | ------------------------------------------ |
 | **RFC**     | 006                                        |
 | **Title**   | Archive Handling                           |
-| **Status**  | Draft                                      |
+| **Status**  | Closed (implemented; archived under `docs/rfc/completed/`; evidence below) |
 | **Created** | 2026-03-15                                 |
 | **Author**  | Explorasa Team                              |
 | **Project** | Explorasa (Total Commander Clone)           |
+
+---
+
+## 结案与归档（2026-03-28）/ Closure
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 2 本 RFC 为 ✅。
+
+| Deliverable | Code evidence |
+|-------------|---------------|
+| `list_archive` / `extract_archive` / `compress_files` | `apps/desktop/src-tauri/src/lib.rs`; `apps/desktop/src-tauri/src/commands/archive_commands.rs`（ZIP / TAR / TAR.GZ） |
+
+**与原文清单的差异**：**未**实现 7Z、RAR 处理器及正文中的 `SevenZHandler` / `RarHandler`；`VirtualPath` trait 等以当前 `fileManagerSlice` + 路径解析实现为准。
 
 ---
 

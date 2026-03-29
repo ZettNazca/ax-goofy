@@ -4,10 +4,23 @@
 | ----------- | ------------------------------------------ |
 | **RFC**     | 005                                        |
 | **Title**   | Built-in File Viewer (Lister)              |
-| **Status**  | Draft                                      |
+| **Status**  | Closed (implemented; archived under `docs/rfc/completed/`; evidence below) |
 | **Created** | 2026-03-15                                 |
 | **Author**  | Explorasa Team                              |
 | **Project** | Explorasa (Total Commander Clone)           |
+
+---
+
+## 结案与归档（2026-03-28）/ Closure
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 2 本 RFC 为 ✅。
+
+| Deliverable | Code evidence |
+|-------------|---------------|
+| `read_file_text` / `read_file_hex` / `get_file_metadata` / `open_with_default` | `apps/desktop/src-tauri/src/lib.rs`; `apps/desktop/src-tauri/src/commands/viewer_commands.rs`; `apps/desktop/src/api/viewer-bridge.ts` |
+| 前端 | `apps/desktop/src/app/viewerSlice.ts`; `packages/ui/src/FileViewer.tsx` |
+
+**与原文清单的差异**：实现为 **分页** `read_file_text` / `read_file_hex`，非单一 `read_file_chunk` 命名；未按正文引入 **CodeMirror 6** 全套依赖（查看器为自研/简化实现）；Quick View / Binary 等以仓库实际组件为准。
 
 ---
 

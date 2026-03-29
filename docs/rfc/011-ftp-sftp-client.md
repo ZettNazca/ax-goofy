@@ -4,10 +4,23 @@
 | ---------- | ------------------------- |
 | **编号**   | RFC-011                   |
 | **标题**   | FTP/SFTP Client           |
-| **状态**   | Draft                     |
+| **状态**   | 已结案（归档于 `docs/rfc/completed/`，证据见下节） |
 | **作者**   | Explorasa Core Team        |
 | **创建日期** | 2026-03-15              |
 | **最后更新** | 2026-03-15              |
+
+---
+
+## 结案与归档（2026-03-28）
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 4 本 RFC 为 ✅。
+
+| 交付项 | 代码证据 |
+|--------|----------|
+| `connect_remote` / `disconnect_remote` / `list_remote_dir` / `remote_upload` / `remote_download` | `apps/desktop/src-tauri/src/lib.rs`；`apps/desktop/src-tauri/src/commands/remote_commands.rs` |
+| 前端 | `apps/desktop/src/app/remoteSlice.ts`；`App.tsx` 远程连接与列表集成 |
+
+**与原文的差异**：FXP、断点续传等若未在代码中出现，视为 **P1 / 未实现**；以 `remote_commands.rs` 与 UI 实际能力为准。
 
 ---
 

@@ -4,10 +4,21 @@
 | ---------- | ------------------------------------------- |
 | **编号**   | RFC-010                                     |
 | **标题**   | Directory Synchronization & File Comparison |
-| **状态**   | Draft                                       |
+| **状态**   | 已结案（归档于 `docs/rfc/completed/`，证据见下节） |
 | **作者**   | Explorasa Core Team                          |
 | **创建日期** | 2026-03-15                                |
 | **最后更新** | 2026-03-15                                |
+
+---
+
+## 结案与归档（2026-03-28）
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 4 本 RFC 为 ✅。
+
+| 交付项 | 代码证据 |
+|--------|----------|
+| `compare_directories` / `sync_directories` / `compare_files` | `apps/desktop/src-tauri/src/lib.rs`；`apps/desktop/src-tauri/src/commands/sync_commands.rs` |
+| 前端 | `apps/desktop/src/app/syncSlice.ts`；`App.tsx` 中目录对比/同步 UI |
 
 ---
 

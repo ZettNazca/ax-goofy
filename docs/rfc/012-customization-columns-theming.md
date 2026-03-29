@@ -4,10 +4,23 @@
 | ---------- | -------------------------------------- |
 | **编号**   | RFC-012                                |
 | **标题**   | Customization, Custom Columns & Theming |
-| **状态**   | Draft                                  |
+| **状态**   | 已结案（归档于 `docs/rfc/completed/`，证据见下节） |
 | **作者**   | Explorasa Core Team                     |
 | **创建日期** | 2026-03-15                           |
 | **最后更新** | 2026-03-15                           |
+
+---
+
+## 结案与归档（2026-03-28）
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 4 本 RFC 为 ✅。
+
+| 交付项 | 代码证据 |
+|--------|----------|
+| `load_config` / `save_config` / `reset_config` | `apps/desktop/src-tauri/src/lib.rs`；`apps/desktop/src-tauri/src/commands/config_commands.rs` |
+| 前端 | `apps/desktop/src/app/configSlice.ts`；`packages/ui/src/SettingsDialog.tsx` |
+
+**与原文的差异**：正文若提及 `tauri-plugin-store`，实际为 **config_commands** 管理的 JSON；Git 列、缩略图网格等高级项以仓库是否包含对应组件为准。
 
 ---
 

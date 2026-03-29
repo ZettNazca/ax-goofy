@@ -4,10 +4,23 @@
 | ----------- | ------------------------------------------ |
 | **RFC**     | 004                                        |
 | **Title**   | Search & Filter                            |
-| **Status**  | Draft                                      |
+| **Status**  | Closed (implemented; archived under `docs/rfc/completed/`; evidence below) |
 | **Created** | 2026-03-15                                 |
 | **Author**  | Explorasa Team                              |
 | **Project** | Explorasa (Total Commander Clone)           |
+
+---
+
+## 结案与归档（2026-03-28）/ Closure
+
+根目录 [`ROADMAP.md`](../../ROADMAP.md) Phase 2 本 RFC 为 ✅。下列路径可审查。
+
+| Deliverable | Code evidence |
+|-------------|---------------|
+| `search_files` / `cancel_search` | `apps/desktop/src-tauri/src/lib.rs`; `apps/desktop/src-tauri/src/commands/search_commands.rs`; `apps/desktop/src/api/search-bridge.ts` |
+| Redux + UI | `apps/desktop/src/app/searchSlice.ts`; `packages/ui/src/SearchDialog.tsx`; `apps/desktop/src/App.tsx` |
+
+**与原文清单的差异**：**未**实现 `find_duplicates` 命令与 **DuplicateFinder** UI；快速过滤栏若与正文描述不一致，以当前 `FilePane` / `fileManagerSlice` 为准。
 
 ---
 

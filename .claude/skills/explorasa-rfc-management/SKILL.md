@@ -2,7 +2,7 @@
 name: explorasa-rfc-management
 description: >-
   Operates Explorasa's RFC lifecycle: ROADMAP.md is the single source of truth for
-  progress; specs live in docs/rfc/NNN-*.md with conventions in docs/rfc/README.md;
+  progress; specs live in docs/rfc/NNN-*.md; naming and duties in explorasa-rfc-workflow;
   TASK_TRACKING.md holds sprint checklists. Use when the user asks to manage RFCs,
   start or finish an RFC, sync roadmap or TASK_TRACKING, implement according to RFC,
   Phase 5 / RFC-013+, Total Commander feature specs, or wants Claude to drive work from RFCs.
@@ -24,9 +24,8 @@ description: >-
 ## 文件分工（**进度只看 `ROADMAP.md`**）
 
 1. **`ROADMAP.md`（根目录）** — **唯一权威进度表**：✅ 🔨 ⏳ ❌、阶段、备注。
-2. **`docs/rfc/NNN-kebab-title.md`** — 各 RFC 规格；**依赖**写在篇内，**不**再维护 `000-roadmap`。
-3. **`docs/rfc/README.md`** — 命名与目录约定（给人与代理看）。
-4. **`TASK_TRACKING.md`** — 当前 1～2 个 RFC 的冲刺 `[ ]` 清单与日期。
+2. **`docs/rfc/NNN-kebab-title.md`** — 各 RFC 规格；**依赖**写在篇内，**不**再维护 `000-roadmap`；命名与正文结构见 **`explorasa-rfc-workflow`**。
+3. **`TASK_TRACKING.md`** — 当前 1～2 个 RFC 的冲刺 `[ ]` 清单与日期。
 
 资源：**`docs/rfc/assets/`**。
 
@@ -37,7 +36,7 @@ description: >-
 ### A. 「新建 RFC / 加 Phase / 立项」
 
 1. 打开 **`ROADMAP.md`** + 列出 `docs/rfc/*.md`，确定 **NNN** 与 **Phase**。
-2. 新建 `docs/rfc/NNN-….md`（见 **`docs/rfc/README.md`**）。
+2. 新建 `docs/rfc/NNN-kebab-case-title.md`（与 **`ROADMAP.md`** 编号一致；结构见 **`explorasa-rfc-workflow`**）。
 3. 在 **`ROADMAP.md`** 增加一行，状态 **⏳**。
 4. **不要**在未开工时填满 **`TASK_TRACKING.md`** 长清单。
 

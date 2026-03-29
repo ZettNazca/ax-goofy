@@ -36,6 +36,12 @@ export interface FileOpResult {
   error?: string;
 }
 
+/** Rust 在文件操作命令开始工作时发出（`file-op-started`） */
+export interface FileOpStarted {
+  opId: string;
+  type: "copy" | "move" | "delete";
+}
+
 /** 冲突解决策略 */
 export type ConflictStrategy = "ask" | "overwrite" | "skip" | "autorename";
 
@@ -89,6 +95,14 @@ export const resolveConflict = (
 // ---------------------------------------------------------------------------
 // 事件监听
 // ---------------------------------------------------------------------------
+
+/** 监听「操作已开始」（先于首条进度，与 Redux `startOperation` 对齐） */
+export const onFileOpStarted = (
+  callback: (payload: FileOpStarted) => void
+): Promise<UnlistenFn> =>
+  listen<FileOpStarted>("file-op-started", (event) => {
+    callback(event.payload);
+  });
 
 /** 监听文件操作进度事件 */
 export const onFileOpProgress = (

@@ -29,13 +29,16 @@ import {
   createDir,
   cancelOp,
   resolveConflict,
+  onFileOpStarted,
   onFileOpProgress,
   onFileOpConflict,
   onFileOpComplete,
   waitForFileOpResult,
 } from "../api/file-ops-bridge";
+import type { FileOpType } from "../app/fileOpsSlice";
 import type { ConflictChoice } from "../api/file-ops-bridge";
 import { dirnamePath } from "../common/path";
+import { fileOpUndoPendingBeforeStartRef } from "./fileOpUndoPendingRef";
 
 function isFileOpsBusy(
   activeOps: Record<string, unknown>,
@@ -44,12 +47,39 @@ function isFileOpsBusy(
   return Object.keys(activeOps).length > 0 || conflict != null;
 }
 
+function isFileOpType(v: string): v is FileOpType {
+  return v === "copy" || v === "move" || v === "delete";
+}
+
+/** Tauri 事件载荷可能是 camelCase 或 snake_case，统一解析 */
+function normalizeFileOpStartedPayload(raw: unknown): {
+  opId: string;
+  type: FileOpType;
+} | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const opId =
+    (typeof o.opId === "string" && o.opId) ||
+    (typeof o.op_id === "string" && o.op_id) ||
+    "";
+  const typeRaw =
+    (typeof o.type === "string" && o.type) ||
+    (typeof o.opType === "string" && o.opType) ||
+    (typeof o.op_type === "string" && o.op_type) ||
+    "";
+  if (!opId || !isFileOpType(typeRaw)) return null;
+  return { opId, type: typeRaw };
+}
+
 /**
  * 文件操作生命周期管理 hook
  * 绑定 Tauri 事件到 Redux，提供操作触发函数
  * RFC-013：传输队列 + 复制/移动成功后可 Ctrl+Z 撤销（复制→回收站删除副本；移动→移回）
+ *
+ * @param options.subscribeFileOpEvents 仅应在 `App` 为 true；`FilePane` 多次调用时若为 true 会重复订阅 Tauri 事件。
  */
-export function useFileOps() {
+export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
+  const subscribeFileOpEvents = options?.subscribeFileOpEvents ?? false;
   const dispatch = useAppDispatch();
   const activeOps = useAppSelector((s) => s.fileOps.activeOperations);
   const conflict = useAppSelector((s) => s.fileOps.conflictPending);
@@ -62,7 +92,31 @@ export function useFileOps() {
   const undoRunningRef = useRef(false);
 
   useEffect(() => {
+    if (!subscribeFileOpEvents) return;
+
     const unlisteners: Array<() => void> = [];
+
+    onFileOpStarted((raw) => {
+      const p = normalizeFileOpStartedPayload(raw);
+      if (!p) return;
+      dispatch(startOperation({ id: p.opId, type: p.type }));
+      const pending = fileOpUndoPendingBeforeStartRef.current;
+      if (
+        pending &&
+        (p.type === "copy" || p.type === "move") &&
+        pending.kind === p.type
+      ) {
+        dispatch(
+          registerFileOpUndoMeta({
+            opId: p.opId,
+            kind: pending.kind,
+            sources: pending.sources,
+            destDir: pending.destDir,
+          }),
+        );
+        fileOpUndoPendingBeforeStartRef.current = null;
+      }
+    }).then((u) => unlisteners.push(u));
 
     onFileOpProgress((p) => dispatch(updateProgress(p))).then((u) =>
       unlisteners.push(u),
@@ -77,42 +131,45 @@ export function useFileOps() {
     return () => {
       unlisteners.forEach((u) => u());
     };
-  }, [dispatch]);
+  }, [dispatch, subscribeFileOpEvents]);
 
   const runMoveWithUndoTracking = useCallback(
     async (sources: string[], dest: string) => {
-      const opId = await moveFiles(sources, dest);
-      dispatch(
-        registerFileOpUndoMeta({
-          opId,
-          kind: "move",
-          sources,
-          destDir: dest,
-        }),
-      );
-      dispatch(startOperation({ id: opId, type: "move" }));
+      fileOpUndoPendingBeforeStartRef.current = {
+        kind: "move",
+        sources,
+        destDir: dest,
+      };
+      try {
+        await moveFiles(sources, dest);
+      } catch (e) {
+        fileOpUndoPendingBeforeStartRef.current = null;
+        throw e;
+      }
     },
-    [dispatch],
+    [],
   );
 
   const runCopyWithUndoTracking = useCallback(
     async (sources: string[], dest: string) => {
-      const opId = await copyFiles(sources, dest);
-      dispatch(
-        registerFileOpUndoMeta({
-          opId,
-          kind: "copy",
-          sources,
-          destDir: dest,
-        }),
-      );
-      dispatch(startOperation({ id: opId, type: "copy" }));
+      fileOpUndoPendingBeforeStartRef.current = {
+        kind: "copy",
+        sources,
+        destDir: dest,
+      };
+      try {
+        await copyFiles(sources, dest);
+      } catch (e) {
+        fileOpUndoPendingBeforeStartRef.current = null;
+        throw e;
+      }
     },
-    [dispatch],
+    [],
   );
 
-  /** 空闲时依次启动队首任务（与后端单活跃 op 一致） */
+  /** 空闲时依次启动队首任务（与后端单活跃 op 一致）；仅 App 订阅，避免双 FilePane 各跑一遍 */
   useEffect(() => {
+    if (!subscribeFileOpEvents) return;
     if (drainingRef.current) return;
     if (isFileOpsBusy(activeOps, conflict)) return;
     if (pendingQueue.length === 0) return;
@@ -130,8 +187,7 @@ export function useFileOps() {
           if (!next.destDir) throw new Error("move 缺少目标目录");
           await runMoveWithUndoTracking(next.sources, next.destDir);
         } else {
-          const opId = await deleteFiles(next.sources, next.useTrash ?? true);
-          dispatch(startOperation({ id: opId, type: "delete" }));
+          await deleteFiles(next.sources, next.useTrash ?? true);
         }
       } catch (e) {
         console.error("队列任务启动失败:", e);
@@ -147,6 +203,7 @@ export function useFileOps() {
     dispatch,
     runMoveWithUndoTracking,
     runCopyWithUndoTracking,
+    subscribeFileOpEvents,
   ]);
 
   const refreshPane = useCallback(
@@ -258,8 +315,7 @@ export function useFileOps() {
       }
 
       try {
-        const opId = await deleteFiles(selectedPaths, useTrash);
-        dispatch(startOperation({ id: opId, type: "delete" }));
+        await deleteFiles(selectedPaths, useTrash);
       } catch (e) {
         console.error("删除失败:", e);
       }
@@ -339,7 +395,6 @@ export function useFileOps() {
         for (const { from, to } of frame.pairs) {
           const destParent = dirnamePath(from);
           const opId = await moveFiles([to], destParent, "overwrite");
-          dispatch(startOperation({ id: opId, type: "move" }));
           const result = await waitForFileOpResult(opId);
           if (!result.success) {
             console.error("撤销移动失败:", result.error);
@@ -349,7 +404,6 @@ export function useFileOps() {
       } else {
         if (!frame.destPaths.length) return;
         const opId = await deleteFiles(frame.destPaths, true);
-        dispatch(startOperation({ id: opId, type: "delete" }));
         const result = await waitForFileOpResult(opId);
         if (!result.success) {
           console.error("撤销复制失败:", result.error);
