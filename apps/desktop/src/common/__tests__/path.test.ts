@@ -1,4 +1,4 @@
-import { splitPath, joinPath, formatSize } from "../path";
+import { splitPath, joinPath, formatSize, basenamePath, dirnamePath } from "../path";
 
 describe("FilePane utils", () => {
     describe("splitPath", () => {
@@ -32,6 +32,30 @@ describe("FilePane utils", () => {
             expect(splitPath("")).toEqual([]);
             expect(splitPath("/")).toEqual([]);
             expect(splitPath("\\")).toEqual([]);
+        });
+    });
+
+    describe("basenamePath", () => {
+        it("Unix 路径取最后一段", () => {
+            expect(basenamePath("/home/user/doc.txt")).toBe("doc.txt");
+            expect(basenamePath("/home/user/")).toBe("user");
+        });
+
+        it("Windows 盘符路径取最后一段", () => {
+            expect(basenamePath("C:\\Users\\a\\b.txt")).toBe("b.txt");
+            expect(basenamePath("D:/x/y")).toBe("y");
+        });
+    });
+
+    describe("dirnamePath", () => {
+        it("Unix 父目录", () => {
+            expect(dirnamePath("/home/user/doc.txt")).toBe("/home/user");
+            expect(dirnamePath("/a")).toBe("/");
+        });
+
+        it("Windows 盘符父目录", () => {
+            expect(dirnamePath("C:\\Users\\a\\b.txt")).toBe("C:\\Users\\a");
+            expect(dirnamePath("C:\\Users")).toBe("C:\\");
         });
     });
 

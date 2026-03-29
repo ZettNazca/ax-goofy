@@ -113,3 +113,19 @@ export const onFileOpComplete = (
   listen<FileOpResult>("file-op-complete", (event) => {
     callback(event.payload);
   });
+
+/** 等待指定 opId 的完成事件（用于串行撤销等） */
+export function waitForFileOpResult(opId: string): Promise<FileOpResult> {
+  return new Promise((resolve, reject) => {
+    let unsub: (() => void) | null = null;
+    listen<FileOpResult>("file-op-complete", (event) => {
+      if (event.payload.opId !== opId) return;
+      unsub?.();
+      resolve(event.payload);
+    })
+      .then((u) => {
+        unsub = u;
+      })
+      .catch(reject);
+  });
+}

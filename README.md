@@ -16,7 +16,7 @@
 
 ## RFC 与协作
 
-- 功能规格：`docs/rfc/`（索引见 `docs/rfc/000-roadmap.md`）
+- 功能规格：`docs/rfc/`（约定见 `docs/rfc/README.md`；进度见根目录 `ROADMAP.md`）
 - 进度：`ROADMAP.md` · `TASK_TRACKING.md`
 - **AI / Cursor**：[AGENTS.md](AGENTS.md)
 
@@ -52,6 +52,12 @@ pnpm desktop:build    # tauri build 打桌面安装包
 ```
 
 **注意**：不要在 `apps/desktop` 里单独跑 `pnpm dev` 当完整桌面——那只启动 **Vite**。完整桌面请 **`pnpm run tauri:dev`** 或仓库根 **`pnpm desktop`** / **`pnpm dev` 选桌面**。
+
+### 测试
+
+- **单元 / 组件（Jest）**：`pnpm --filter @explorasa/desktop test`（或根目录 `pnpm test` 经 Turborepo 汇总）。
+- **E2E（Playwright，Web 夹具）**：`pnpm --filter @explorasa/desktop e2e`（`apps/desktop/e2e/`，需已 `pnpm install` 且浏览器已安装）。
+- **完整 Tauri 壳自动化**：建议采用官方 **WebDriver / tauri-driver** 驱动真实 WebView；本仓库 **尚未** 提供对应 `pnpm` 脚本或 CI job（见 RFC-013）。
 
 ### 桌面开发端口占用
 

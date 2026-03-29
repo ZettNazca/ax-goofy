@@ -159,6 +159,8 @@ const KEYBOARD_MAP: Record<string, string> = {
 } as const;
 ```
 
+**RFC-013 补充**：**Ctrl+Z** / **Cmd+Z** 在 `App.tsx` 全局注册（不在上表内）：焦点不在可编辑控件时，优先触发批量重命名撤销；否则撤销最近一次**成功完成**的**复制或移动**（统一 LIFO：`useFileOps.performFileOpUndo`；复制→回收站删除推算出的目标路径，移动→移回原父目录）。
+
 此映射定义为独立常量，未来 RFC-012 将允许用户覆盖。
 
 ### Redux 状态设计

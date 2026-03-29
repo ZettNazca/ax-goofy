@@ -60,6 +60,7 @@ jest.mock("../../hooks/useFileOps", () => ({
         doDelete: jest.fn(),
         doRename: jest.fn(),
         doCreateDir: jest.fn(),
+        performFileOpUndo: jest.fn(),
     }),
 }));
 

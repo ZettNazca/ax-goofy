@@ -9,14 +9,14 @@ alwaysApply: false
 
 ## 必须执行
 
-1. **读取技能**：打开并遵循项目技能  
-   `.cursor/skills/explorasa-rfc-workflow/SKILL.md`  
-   其中定义了 RFC / ROADMAP / TASK_TRACKING 的更新时机与步骤。
+1. **读取技能**（顺序）：  
+   - `.cursor/skills/explorasa-rfc-management/SKILL.md` — Claude 操作顺序与用户意图映射  
+   - `.cursor/skills/explorasa-rfc-workflow/SKILL.md` — RFC / ROADMAP / TASK_TRACKING 的规范细节与步骤
 
-2. **读上下文**：相关 `docs/rfc/NNN-*.md`、`ROADMAP.md`、`TASK_TRACKING.md`、`docs/rfc/000-roadmap.md`。
+2. **读上下文**：**先**根目录 **`ROADMAP.md`**（进度真相），再 `TASK_TRACKING.md`、相关 `docs/rfc/NNN-*.md`。目录约定见 **`docs/rfc/README.md`**（已无 `000-roadmap` 总索引文件）。
 
 3. **工作后同步文档**（按技能「何时更新什么」）：
-   - 新建或重大修改 RFC → 更新 `000-roadmap.md` 与根目录 `ROADMAP.md`
+   - 新建或重大修改 RFC → 更新根目录 **`ROADMAP.md`** 与对应 **`docs/rfc/NNN-*.md`**
    - 开工/推进/完工实现 → 更新 `TASK_TRACKING.md` 与 `ROADMAP.md` 状态列
 
 4. **实现类任务**：以 RFC 的 Implementation Details 与检查清单为范围；Rust（`apps/desktop/src-tauri`）+ React（`apps/desktop`、`packages/ui`）与现有 monorepo 结构一致；完成后运行 `cargo check`（在 `src-tauri`）与前端构建/测试（按项目脚本）。

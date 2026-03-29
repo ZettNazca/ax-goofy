@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback, useRef, useMemo } from "react";
+import React, { useEffect, useCallback, useRef, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import {
   SplitterLayout,
@@ -20,6 +20,7 @@ import type { ConnectDialogConfig, SearchDialogOptions, DirCompareOptions, Setti
 import "@explorasa/ui/styles";
 import "./App.scss";
 import FilePane from "./components/FilePane";
+import TransferQueuePanel from "./components/TransferQueuePanel";
 import {
   fetchDirectoryForTab,
   selectActiveTabPath,
@@ -125,13 +126,22 @@ import {
 } from "./app/remoteSlice";
 import { connectRemote } from "./api/remote-bridge";
 
+const ACTIVE_OP_TYPE_LABEL: Record<string, string> = {
+  copy: "复制",
+  move: "移动",
+  delete: "删除",
+};
+
 const App: React.FC = () => {
   const dispatch = useAppDispatch();
   const {
     activeOps,
     conflict,
+    pendingQueue,
+    cancelPendingQueued,
     doCancel,
     doResolveConflict,
+    performFileOpUndo,
     refreshBothPanes,
   } = useFileOps();
 
@@ -152,6 +162,9 @@ const App: React.FC = () => {
 
   const currentSearchIdRef = useRef<string | null>(null);
 
+  /** 用户主目录：对话框/同步在「尚无活动路径」时默认用 ~，而非根 `/` */
+  const [homeDir, setHomeDir] = useState<string | null>(null);
+
   // 文件查看器状态
   const viewerState = useAppSelector((state) => state.viewer);
 
@@ -171,6 +184,9 @@ const App: React.FC = () => {
   const allThemes = useMemo(() => getAllThemes(configState), [configState]);
   const allPresets = useMemo(() => getAllPresets(configState), [configState]);
 
+  const pane0FallbackPath = pane0Path || homeDir || "/";
+  const pane1FallbackPath = pane1Path || homeDir || "/";
+
   // debounced 自动保存配置（isDirty 变化后 1 秒保存）
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -185,12 +201,24 @@ const App: React.FC = () => {
     };
   }, [configState.isDirty, configState.isLoaded, dispatch]);
 
-  // 初始化：为两个窗格的所有标签加载目录内容 + 加载书签 + 加载配置
+  // 初始化：在标签持久化 restore 之后，为两窗格活动标签拉取目录；路径为空时用用户主目录（~）
   useEffect(() => {
-    getHomeDir().then((homeDir) => {
-      dispatch(fetchDirectoryForTab({ paneIndex: 0, path: homeDir }));
-      dispatch(fetchDirectoryForTab({ paneIndex: 1, path: homeDir }));
-    });
+    const bootstrapPanes = (homeOrFallback: string) => {
+      const st = store.getState();
+      const left = selectActiveTabPath(st, 0).trim() || homeOrFallback;
+      const right = selectActiveTabPath(st, 1).trim() || homeOrFallback;
+      dispatch(fetchDirectoryForTab({ paneIndex: 0, path: left }));
+      dispatch(fetchDirectoryForTab({ paneIndex: 1, path: right }));
+    };
+
+    getHomeDir()
+      .then((h) => {
+        setHomeDir(h);
+        bootstrapPanes(h);
+      })
+      .catch(() => {
+        bootstrapPanes("/");
+      });
 
     dispatch(fetchBookmarks());
     dispatch(loadAppConfig());
@@ -272,15 +300,15 @@ const App: React.FC = () => {
         e.preventDefault();
         dispatch(
           openSyncDialog({
-            leftDir: pane0Path || "/",
-            rightDir: pane1Path || "/",
+            leftDir: pane0FallbackPath,
+            rightDir: pane1FallbackPath,
           })
         );
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [dispatch, pane0Path, pane1Path]);
+  }, [dispatch, pane0FallbackPath, pane1FallbackPath]);
 
   /** 发起搜索 */
   const handleSearch = useCallback(
@@ -402,6 +430,33 @@ const App: React.FC = () => {
     return results;
   }, [dispatch, refreshBothPanes]);
 
+  /** Ctrl+Z / Cmd+Z：批量重命名撤销优先；否则撤销最近一次成功完成的移动（RFC-013） */
+  useEffect(() => {
+    const isEditableKeyboardTarget = (target: EventTarget | null) => {
+      const el = target instanceof HTMLElement ? target : null;
+      if (!el) return false;
+      const tag = el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+      return el.isContentEditable;
+    };
+
+    const handler = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.shiftKey) {
+        return;
+      }
+      if (isEditableKeyboardTarget(e.target)) return;
+      e.preventDefault();
+      const hasRenameUndo = store.getState().rename.hasUndoLog;
+      if (hasRenameUndo) {
+        void handleUndoRename();
+      } else {
+        void performFileOpUndo();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [handleUndoRename, performFileOpUndo]);
+
   /** 目录对比：发起对比 */
   const handleDirCompare = useCallback(
     async (left: string, right: string, options: DirCompareOptions) => {
@@ -490,6 +545,12 @@ const App: React.FC = () => {
 
   const firstActiveOp = Object.values(activeOps)[0];
 
+  const transferActiveLabel =
+    firstActiveOp &&
+    (firstActiveOp.status === "running" || firstActiveOp.status === "paused")
+      ? `${ACTIVE_OP_TYPE_LABEL[firstActiveOp.type] ?? firstActiveOp.type} ${firstActiveOp.progress.filesDone}/${firstActiveOp.progress.filesTotal}`
+      : null;
+
   return (
     <ThemeSwitcher
       activeThemeId={configState.theme.activeThemeId}
@@ -570,6 +631,13 @@ const App: React.FC = () => {
       )}
 
       {/* 冲突对话框 */}
+      <TransferQueuePanel
+        pending={pendingQueue}
+        activeLabel={transferActiveLabel}
+        conflictPaused={!!conflict}
+        onRemovePending={cancelPendingQueued}
+      />
+
       {conflict && (
         <ConflictDialog
           sourcePath={conflict.sourcePath}
@@ -589,7 +657,7 @@ const App: React.FC = () => {
       {/* Alt+F7 搜索对话框 */}
       {searchState.dialogOpen && (
         <SearchDialog
-          initialDir={pane0Path || "/"}
+          initialDir={pane0FallbackPath}
           isSearching={searchState.isSearching}
           results={searchState.results}
           scannedCount={searchState.scannedCount}
@@ -609,7 +677,7 @@ const App: React.FC = () => {
       <BookmarkDialog
         open={bookmarkState.dialogOpen}
         categories={bookmarkState.categories}
-        currentPath={pane0Path || "/"}
+        currentPath={pane0FallbackPath}
         onClose={() => dispatch(setBookmarkDialogOpen(false))}
         onNavigate={handleBookmarkNavigate}
         onAddBookmark={(categoryId, bookmark) => {

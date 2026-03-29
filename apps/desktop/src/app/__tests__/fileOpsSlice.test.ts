@@ -5,7 +5,14 @@ import fileOpsReducer, {
   clearConflict,
   completeOperation,
   cancelOperation,
+  enqueuePendingOp,
+  dequeueFirstPending,
+  removePendingOp,
+  requeuePendingAtFront,
+  registerFileOpUndoMeta,
+  popFileOpUndo,
 } from "../fileOpsSlice";
+import type { PendingQueuedOp } from "../fileOpsSlice";
 
 describe("fileOpsSlice", () => {
   const opId = "test-op-1";
@@ -92,5 +99,156 @@ describe("fileOpsSlice", () => {
     let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "copy" }));
     state = fileOpsReducer(state, cancelOperation(opId));
     expect(state.activeOperations[opId]).toBeUndefined();
+  });
+
+  const sampleQueued = (id: string): PendingQueuedOp => ({
+    queueId: id,
+    kind: "copy",
+    sources: ["/tmp/a.txt"],
+    destDir: "/tmp/dest",
+  });
+
+  it("enqueuePendingOp / dequeueFirstPending 维护等待队列", () => {
+    let state = fileOpsReducer(undefined, enqueuePendingOp(sampleQueued("q1")));
+    state = fileOpsReducer(state, enqueuePendingOp(sampleQueued("q2")));
+    expect(state.pendingQueue).toHaveLength(2);
+    state = fileOpsReducer(state, dequeueFirstPending());
+    expect(state.pendingQueue).toHaveLength(1);
+    expect(state.pendingQueue[0].queueId).toBe("q2");
+  });
+
+  it("removePendingOp 按 queueId 移除排队项", () => {
+    let state = fileOpsReducer(undefined, enqueuePendingOp(sampleQueued("q1")));
+    state = fileOpsReducer(state, enqueuePendingOp(sampleQueued("q2")));
+    state = fileOpsReducer(state, removePendingOp("q1"));
+    expect(state.pendingQueue).toHaveLength(1);
+    expect(state.pendingQueue[0].queueId).toBe("q2");
+  });
+
+  it("requeuePendingAtFront 将项插回队首", () => {
+    let state = fileOpsReducer(undefined, enqueuePendingOp(sampleQueued("q2")));
+    const q1 = sampleQueued("q1");
+    state = fileOpsReducer(state, requeuePendingAtFront(q1));
+    expect(state.pendingQueue[0].queueId).toBe("q1");
+    expect(state.pendingQueue[1].queueId).toBe("q2");
+  });
+
+  it("registerFileOpUndoMeta(move) + 成功完成 入撤销栈", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "move" }));
+    state = fileOpsReducer(
+      state,
+      registerFileOpUndoMeta({
+        opId,
+        kind: "move",
+        sources: ["/src/a.txt"],
+        destDir: "/dst",
+      }),
+    );
+    state = fileOpsReducer(
+      state,
+      completeOperation({ opId, success: true, filesProcessed: 1 }),
+    );
+    expect(state.fileOpUndoStack).toHaveLength(1);
+    expect(state.fileOpUndoStack[0]).toEqual({
+      kind: "move",
+      pairs: [{ from: "/src/a.txt", to: "/dst/a.txt" }],
+    });
+  });
+
+  it("registerFileOpUndoMeta(copy) + 成功完成 入撤销栈", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "copy" }));
+    state = fileOpsReducer(
+      state,
+      registerFileOpUndoMeta({
+        opId,
+        kind: "copy",
+        sources: ["/src/b.txt"],
+        destDir: "/out",
+      }),
+    );
+    state = fileOpsReducer(
+      state,
+      completeOperation({ opId, success: true, filesProcessed: 1 }),
+    );
+    expect(state.fileOpUndoStack).toHaveLength(1);
+    expect(state.fileOpUndoStack[0]).toEqual({
+      kind: "copy",
+      destPaths: ["/out/b.txt"],
+    });
+  });
+
+  it("move 失败完成 不入撤销栈", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "move" }));
+    state = fileOpsReducer(
+      state,
+      registerFileOpUndoMeta({
+        opId,
+        kind: "move",
+        sources: ["/a"],
+        destDir: "/b",
+      }),
+    );
+    state = fileOpsReducer(
+      state,
+      completeOperation({
+        opId,
+        success: false,
+        filesProcessed: 0,
+        error: "fail",
+      }),
+    );
+    expect(state.fileOpUndoStack).toHaveLength(0);
+  });
+
+  it("copy 元数据在 move 完成时 不入栈", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "move" }));
+    state = fileOpsReducer(
+      state,
+      registerFileOpUndoMeta({
+        opId,
+        kind: "copy",
+        sources: ["/a"],
+        destDir: "/b",
+      }),
+    );
+    state = fileOpsReducer(
+      state,
+      completeOperation({ opId, success: true, filesProcessed: 1 }),
+    );
+    expect(state.fileOpUndoStack).toHaveLength(0);
+  });
+
+  it("cancelOperation 清除待完成的撤销元数据", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "move" }));
+    state = fileOpsReducer(
+      state,
+      registerFileOpUndoMeta({
+        opId,
+        kind: "move",
+        sources: ["/a"],
+        destDir: "/b",
+      }),
+    );
+    state = fileOpsReducer(state, cancelOperation(opId));
+    expect(state.pendingUndoByOpId[opId]).toBeUndefined();
+  });
+
+  it("popFileOpUndo 移除栈顶", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "move" }));
+    state = fileOpsReducer(
+      state,
+      registerFileOpUndoMeta({
+        opId,
+        kind: "move",
+        sources: ["/a"],
+        destDir: "/b",
+      }),
+    );
+    state = fileOpsReducer(
+      state,
+      completeOperation({ opId, success: true, filesProcessed: 1 }),
+    );
+    state = fileOpsReducer(state, popFileOpUndo());
+    expect(state.fileOpUndoStack).toHaveLength(0);
   });
 });

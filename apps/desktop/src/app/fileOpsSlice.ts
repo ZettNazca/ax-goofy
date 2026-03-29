@@ -4,6 +4,7 @@ import type {
   ConflictInfo,
   FileOpResult,
 } from "../api/file-ops-bridge";
+import { basenamePath, joinPath } from "../common/path";
 
 // ---------------------------------------------------------------------------
 // 类型定义
@@ -32,6 +33,22 @@ export interface CompletedOperation {
   error?: string;
 }
 
+/** 单次成功 copy/move 完成后压栈；Ctrl+Z 按 LIFO 逆操作（与操作实际顺序一致） */
+export type FileOpUndoFrame =
+  | { kind: "move"; pairs: { from: string; to: string }[] }
+  | { kind: "copy"; destPaths: string[] };
+
+/** 等待执行的文件操作（RFC-013 串行队列；后端仍一次只跑一个 op） */
+export interface PendingQueuedOp {
+  queueId: string;
+  kind: FileOpType;
+  sources: string[];
+  /** 复制/移动目标目录；删除时为 null */
+  destDir: string | null;
+  /** 删除时是否进回收站 */
+  useTrash?: boolean;
+}
+
 interface FileOpsState {
   /** 活跃的操作（key = opId） */
   activeOperations: Record<string, FileOperation>;
@@ -39,6 +56,12 @@ interface FileOpsState {
   conflictPending: ConflictInfo | null;
   /** 已完成操作的历史 */
   history: CompletedOperation[];
+  /** 排队等待的复制/移动/删除（busy 时入队，空闲时由 useFileOps 依次 drain） */
+  pendingQueue: PendingQueuedOp[];
+  /** 进行中的 copy/move 的撤销元数据（按 opId，完成或取消时清除） */
+  pendingUndoByOpId: Record<string, FileOpUndoFrame>;
+  /** 最近成功的复制/移动 LIFO */
+  fileOpUndoStack: FileOpUndoFrame[];
 }
 
 // ---------------------------------------------------------------------------
@@ -49,6 +72,9 @@ const initialState: FileOpsState = {
   activeOperations: {},
   conflictPending: null,
   history: [],
+  pendingQueue: [],
+  pendingUndoByOpId: {},
+  fileOpUndoStack: [],
 };
 
 // ---------------------------------------------------------------------------
@@ -56,6 +82,11 @@ const initialState: FileOpsState = {
 // ---------------------------------------------------------------------------
 
 const MAX_HISTORY = 50;
+
+/** 等待队列长度上限，防止无限堆积 */
+export const MAX_PENDING_FILE_OP_QUEUE = 50;
+
+const MAX_FILE_OP_UNDO = 50;
 
 const fileOpsSlice = createSlice({
   name: "fileOps",
@@ -115,8 +146,12 @@ const fileOpsSlice = createSlice({
 
     /** 操作完成 */
     completeOperation(state, action: PayloadAction<FileOpResult>) {
-      const { opId, filesProcessed, error } = action.payload;
+      const { opId, filesProcessed, error, success } = action.payload;
       const op = state.activeOperations[opId];
+      const opType = op?.type;
+      const undoMeta = state.pendingUndoByOpId[opId];
+      delete state.pendingUndoByOpId[opId];
+
       if (op) {
         state.history.unshift({
           id: opId,
@@ -130,15 +165,85 @@ const fileOpsSlice = createSlice({
         }
         delete state.activeOperations[opId];
       }
+
+      if (
+        success &&
+        undoMeta &&
+        ((undoMeta.kind === "move" && opType === "move") ||
+          (undoMeta.kind === "copy" && opType === "copy"))
+      ) {
+        state.fileOpUndoStack.unshift(undoMeta);
+        while (state.fileOpUndoStack.length > MAX_FILE_OP_UNDO) {
+          state.fileOpUndoStack.pop();
+        }
+      }
     },
 
     /** 标记操作为已取消 */
     cancelOperation(state, action: PayloadAction<string>) {
-      const op = state.activeOperations[action.payload];
+      const id = action.payload;
+      delete state.pendingUndoByOpId[id];
+      const op = state.activeOperations[id];
       if (op) {
         op.status = "cancelled";
-        delete state.activeOperations[action.payload];
+        delete state.activeOperations[id];
       }
+    },
+
+    /**
+     * invoke copy_files / move_files 返回 opId 后登记；成功后按 kind 入撤销栈
+     */
+    registerFileOpUndoMeta(
+      state,
+      action: PayloadAction<
+        | { opId: string; kind: "move"; sources: string[]; destDir: string }
+        | { opId: string; kind: "copy"; sources: string[]; destDir: string }
+      >,
+    ) {
+      const { opId, kind, sources, destDir } = action.payload;
+      if (kind === "move") {
+        state.pendingUndoByOpId[opId] = {
+          kind: "move",
+          pairs: sources.map((from) => ({
+            from,
+            to: joinPath(destDir, basenamePath(from)),
+          })),
+        };
+      } else {
+        state.pendingUndoByOpId[opId] = {
+          kind: "copy",
+          destPaths: sources.map((from) =>
+            joinPath(destDir, basenamePath(from)),
+          ),
+        };
+      }
+    },
+
+    /** 消费栈顶撤销帧（hook 在逆操作成功后调用） */
+    popFileOpUndo(state) {
+      state.fileOpUndoStack.shift();
+    },
+
+    /** 将操作排入等待队列（当前有活跃/冲突时由 UI 调用） */
+    enqueuePendingOp(state, action: PayloadAction<PendingQueuedOp>) {
+      state.pendingQueue.push(action.payload);
+    },
+
+    /** 移除队首（发起 invoke 前由 hook 调用） */
+    dequeueFirstPending(state) {
+      state.pendingQueue.shift();
+    },
+
+    /** invoke 失败时将项插回队首重试 */
+    requeuePendingAtFront(state, action: PayloadAction<PendingQueuedOp>) {
+      state.pendingQueue.unshift(action.payload);
+    },
+
+    /** 用户取消尚未开始的排队项 */
+    removePendingOp(state, action: PayloadAction<string>) {
+      state.pendingQueue = state.pendingQueue.filter(
+        (q) => q.queueId !== action.payload,
+      );
     },
   },
 });
@@ -150,6 +255,12 @@ export const {
   clearConflict,
   completeOperation,
   cancelOperation,
+  enqueuePendingOp,
+  dequeueFirstPending,
+  requeuePendingAtFront,
+  removePendingOp,
+  registerFileOpUndoMeta,
+  popFileOpUndo,
 } = fileOpsSlice.actions;
 
 export default fileOpsSlice.reducer;

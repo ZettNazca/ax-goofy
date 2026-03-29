@@ -1,63 +1,77 @@
 # Task Tracking
 
-当前活跃任务的详细进度跟踪。
+冲刺与验收跟踪。**须与根目录 [`ROADMAP.md`](./ROADMAP.md) 保持一致**：同一 RFC 的 **状态符号（✅ / 🔨 / ⏳）** 与 **阶段/备注语义** 两边同步更新，避免只改其一。
 
 ---
 
-## RFC-001: Core File Operations
+## 与 ROADMAP 对照
 
-**状态**: 🔨 进行中
-**开始时间**: 2026-03-15
+| RFC | `ROADMAP.md` 状态 | 本文件 |
+|-----|-------------------|--------|
+| RFC-001～012 | ✅ | 不再展开；细节以各篇 `docs/rfc/NNN-*.md` 为准 |
+| RFC-013 | ✅ P0 已交付 | 见 **§ RFC-013**（**非**「RFC 全文每条已勾选」；P1/可选项仍开放） |
+| RFC-014 | 🔨 | **当前冲刺** — 见下文 **§ RFC-014** |
 
-### 检查清单
+---
 
-#### Rust 后端
+## RFC-014: Home Directory & Startup Path Defaults（当前）
 
-- [x] 1. 添加 Cargo 依赖（`trash`, `uuid`, `tokio` features, `tempfile`）
-- [x] 2. 创建 `file_ops.rs` — 定义数据结构（`FileOpProgress`, `ConflictInfo`, `FileOpResult`）
-- [x] 3. 实现 `copy_files` 命令（分块进度报告、递归目录复制）
-- [x] 4. 实现 `move_files` 命令（同分区 rename、跨分区 copy+delete）
-- [x] 5. 实现 `delete_files` 命令（集成 trash crate、支持永久删除）
-- [x] 6. 实现 `rename_file` 和 `create_dir` 命令
-- [x] 7. 实现 `cancel_op` 命令（watch channel 中断机制）
-- [x] 8. 实现冲突检测 + `resolve_conflict` 命令
-- [x] 9. 在 `mod.rs` + `lib.rs` 注册所有新命令 + manage CancelRegistry/ConflictWaiter
+**状态**: 🔨 进行中（与 `ROADMAP.md` 一致）  
+**规格**: `docs/rfc/014-home-directory-and-startup-defaults.md`
 
-#### 前端 — API 层
+### 检查清单（与 RFC-014 Implementation 对齐）
 
-- [x] 10. 创建 `file-ops-bridge.ts` — 所有文件操作 invoke 封装
-- [x] 11. 添加 `file-op-progress`、`file-op-conflict`、`file-op-complete` 事件监听
+#### 启动与 Redux
 
-#### 前端 — 状态管理
+- [x] `App`：`restoreTabs` 之后按活动标签路径 `fetchDirectoryForTab`；空路径 → `getHomeDir()` → 失败则 `/`
+- [x] `getHomeDir` 失败时 `catch` 仍能 bootstrap，不阻塞书签/配置加载
+- [x] `homeDir` 存于 React state；`useState` 已从 `react` 导入
 
-- [x] 12. 创建 `fileOpsSlice.ts` — activeOperations、conflictPending、history
-- [x] 13. 在 `store.ts` 中注册 fileOps reducer
+#### 对话框与快捷键 UI
 
-#### 前端 — UI 组件
+- [x] 搜索 `initialDir`、书签 `currentPath`、同步 `leftDir`/`rightDir` 使用 `pane0FallbackPath` / `pane1FallbackPath`（`pane || home || /`）
+- [ ] 抽离可复用的 `effectiveDir()`（或 selector）并在新增「需初始目录」的 UI 中强制复用（RFC-014 P0 文档化）
 
-- [x] 14. 实现 `ProgressDialog` 组件（双进度条、速度、ETA、取消按钮）
-- [x] 15. 实现 `ConflictDialog` 组件（覆盖/跳过/自动重命名/全部覆盖/全部跳过）
-- [x] 16. 实现 `CreateDirDialog` 组件（F7 新建文件夹）
-- [x] 17. 实现就地重命名（inline rename input in FilePane name column）
+#### P1
 
-#### 集成
-
-- [x] 18. 创建 `useFileOps` hook — 绑定 Tauri 事件到 Redux + 提供操作函数
-- [x] 19. FilePane 绑定 F5/F6/F7/F8/Delete/Shift+F6 键盘事件
-- [x] 20. App.tsx 集成 ProgressDialog + ConflictDialog overlay
-- [x] 21. 操作完成后自动刷新两个窗格文件列表
-- [x] 22. 底部状态栏显示活跃操作计数
+- [ ] Tauri 原生选目录：`defaultPath` = 焦点窗格路径 `||` home
+- [ ] 相关菜单/IPC 与前端对齐
 
 #### 测试
 
-- [x] 23. Rust 单元测试 — auto_rename (3 cases) + calc_dir_size (4 pass)
-- [ ] 24. React 组件测试（ProgressDialog, ConflictDialog；✅ fileOpsSlice、✅ FilePane 已通过 Jest）
-- [ ] 25. E2E 测试（Playwright: F5 复制、F7 新建、F8 删除）
+- [ ] Jest：`effectiveDir` / fallback 纯函数（空串、空格、有路径、home 为 null）
+- [ ] 手测：无 `localStorage` 首次启动；有 `explorasa-tabs-v1` 恢复后路径不被错误覆盖
+
+#### 交付同步
+
+- [x] `ROADMAP.md` 含 RFC-014 行且状态已随实现改为 🔨
+- [ ] RFC-014 正文检查清单与 **最后更新** 与代码一致；P0 全满后 **ROADMAP → ✅**
 
 ### 任务进度
 
-* 2026-03-15 — Rust 后端全部实现，cargo check + cargo test 通过（4/4 tests pass）
-* 2026-03-15 — 前端 API 层、Redux、UI 组件、FilePane 集成全部完成，Vite 编译通过
-* 2026-03-15 — FilePane Jest：`@explorasa/ui` 部分 mock + 真实 `ResizableTable`/`path`；完整 RootState；移除已废弃的 DnD 用例；`ResizableTable` 增加 `manualPagination` 消除 act 噪声
+* 2026-03-28 — `App.tsx`：`bootstrapPanes` + `homeDir` + `pane*FallbackPath`；与 RFC-014「现状说明」一致。
 
 ---
+
+## RFC-013: Extended TC Parity & Quality
+
+**状态**: ✅ **P0 已交付**（与 `ROADMAP.md`「✅ P0 已交付」一致）  
+**说明**: **不**声称 RFC-013 全文结案。`docs/rfc/013-*.md` 内仍有 `[ ]`（如可选 CI、Rust 侧删除撤销「若做」、P1 E2E/命令条等）。路线图上的 ✅ 只表示 **当时承诺的 P0 范围** 已合并。
+
+### 仍未关闭（RFC 正文与 Goals 已写明，非「偷偷欠账」）
+
+- [ ] P1：Tauri WebView E2E（tauri-driver 等）接线
+- [ ] P1：用户命令条（轻量）
+- [ ] （可选）CI：`workflow_dispatch` / nightly 跑 Playwright 或 tauri-driver
+
+### 任务进度（摘要）
+
+* 2026-03-28 — P0：传输队列、`performFileOpUndo`、复制/移动撤销栈、Jest/文档；路线图标注为 P0 交付，**不**等同于 P1 已完成。
+
+---
+
+## RFC-001: Core File Operations（历史）
+
+**状态**: ✅ 完成（与 `ROADMAP.md` 一致）
+
+**说明**: 核心文件操作、进度/冲突对话框与快捷键已由后续 RFC（含 013 测试覆盖）继承；全链路 Playwright 仍以 RFC-013 备注为准。
