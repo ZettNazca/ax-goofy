@@ -346,8 +346,9 @@ async fn resolve_dest_conflict(
         "skip" => Ok(None),
         "autorename" => Ok(Some(auto_rename(dest))),
         "ask" | _ => {
-            let src_meta = std::fs::metadata(src).ok();
-            let dest_meta = std::fs::metadata(dest).ok();
+            // 使用异步 metadata，避免外置盘/网络卷上阻塞式 std::fs 读失败导致 0 B / 未知
+            let src_meta = fs::metadata(src).await.ok();
+            let dest_meta = fs::metadata(dest).await.ok();
 
             let info = ConflictInfo {
                 op_id: op_id.to_string(),

@@ -1,0 +1,42 @@
+---
+description: Agent autonomously debugs Explorasa desktop — terminal, tests, Playwright MCP. Do not tell the user to F5 or open DevTools unless they ask.
+alwaysApply: true
+---
+
+# Explorasa — Agent 自主调试
+
+**禁止**把调试推给用户（「请你 F5」「请你开 DevTools」）。Agent 必须用工具自己查。
+
+## 命令（仓库根目录）
+
+| 目的 | 命令 |
+|------|------|
+| Vite 是否起来 | `pnpm --filter @explorasa/desktop run agent:debug health` |
+| 开发 URL | `pnpm --filter @explorasa/desktop run agent:debug url` → `http://localhost:1420` |
+| Rust 单测 | `pnpm --filter @explorasa/desktop run agent:debug rust-test` |
+| Rust 单测（过滤） | `pnpm --filter @explorasa/desktop run agent:debug rust-test file_ops` |
+| Jest | `pnpm --filter @explorasa/desktop test` |
+| Playwright 冒烟 | `pnpm --filter @explorasa/desktop run agent:debug e2e-smoke` |
+| 完整 Tauri 壳 + 日志 | `RUST_BACKTRACE=1 pnpm desktop`（Shell 后台，`block_until_ms:0`） |
+
+## 前端 UI（Agent 可操作）
+
+1. 若无 dev server：`pnpm --filter @explorasa/desktop run dev`（后台）
+2. `agent:debug health` 直到 `ok: true`
+3. **Playwright MCP** 或 **Chrome DevTools MCP** → `http://localhost:1420`
+4. `snapshot` / `console_messages` / `click` 复现问题
+
+> 浏览器模式无 `invoke()`；IPC 问题需 **Tauri 壳** 或 **Rust 测试**。
+
+## Rust / IPC
+
+- `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`
+- 后台 `RUST_BACKTRACE=1 pnpm desktop`，读终端 stdout/stderr
+- 断点：`.vscode/launch.json` 仅当用户明确要求 IDE 调试时用
+
+## 修 bug 流程
+
+1. 复现（测试或 MCP）
+2. 定位（`codegraph_explore` / grep）
+3. 修 + 跑相关 `jest` / `rust-test` / `e2e-smoke`
+4. 汇报证据（命令输出、非让用户自己试）

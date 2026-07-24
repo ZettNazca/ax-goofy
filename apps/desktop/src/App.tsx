@@ -125,6 +125,7 @@ import {
   setRemoteError,
 } from "./app/remoteSlice";
 import { connectRemote } from "./api/remote-bridge";
+import { effectiveDir } from "./utils/effectiveDir";
 
 const ACTIVE_OP_TYPE_LABEL: Record<string, string> = {
   copy: "复制",
@@ -184,8 +185,8 @@ const App: React.FC = () => {
   const allThemes = useMemo(() => getAllThemes(configState), [configState]);
   const allPresets = useMemo(() => getAllPresets(configState), [configState]);
 
-  const pane0FallbackPath = pane0Path || homeDir || "/";
-  const pane1FallbackPath = pane1Path || homeDir || "/";
+  const pane0FallbackPath = effectiveDir(pane0Path, homeDir);
+  const pane1FallbackPath = effectiveDir(pane1Path, homeDir);
 
   // debounced 自动保存配置（isDirty 变化后 1 秒保存）
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

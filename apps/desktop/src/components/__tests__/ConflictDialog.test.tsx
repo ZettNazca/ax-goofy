@@ -30,10 +30,24 @@ describe("ConflictDialog", () => {
         render(<ConflictDialog {...baseProps} />);
         expect(screen.getByRole("heading", { name: /文件冲突/ })).toBeInTheDocument();
         expect(
-            screen.getByText(/目标位置已存在同名文件/),
+            screen.getByText(/目标位置已有同名文件/),
         ).toBeInTheDocument();
         expect(screen.getByText(/源文件/)).toBeInTheDocument();
         expect(screen.getByText(/目标文件/)).toBeInTheDocument();
+    });
+
+    it("展示对比摘要（源较新、大小相同）", () => {
+        render(
+            <ConflictDialog
+                {...baseProps}
+                sourceMtime={2}
+                destMtime={1}
+                sourceSize={100}
+                destSize={100}
+            />,
+        );
+        expect(screen.getByText("源文件较新")).toBeInTheDocument();
+        expect(screen.getByText("大小相同")).toBeInTheDocument();
     });
 
     it("各操作按钮调用对应回调", () => {

@@ -2,25 +2,55 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "type": "chrome",
+      "type": "node-terminal",
       "request": "launch",
-      "name": "Debug Tauri Frontend",
-      "url": "http://localhost:5173",
-      "webRoot": "${workspaceFolder}/src",
-      "sourceMapPathOverrides": {
-        "webpack:///src/*": "${webRoot}/*"
-      }
+      "name": "Tauri: Dev (tauri dev)",
+      "command": "pnpm --filter @explorasa/desktop run tauri:dev",
+      "cwd": "${workspaceFolder}"
     },
     {
       "type": "lldb",
       "request": "launch",
-      "name": "Debug Tauri Backend",
+      "name": "Tauri Development Debug",
       "cargo": {
         "args": [
           "build",
-          "--manifest-path=./src-tauri/Cargo.toml",
-          "--no-default-features"
+          "--manifest-path=${workspaceFolder}/apps/desktop/src-tauri/Cargo.toml"
         ]
+      },
+      "cwd": "${workspaceFolder}/apps/desktop/src-tauri",
+      "env": {
+        "RUST_BACKTRACE": "1"
+      },
+      "preLaunchTask": "ui:dev"
+    },
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Tauri Production Debug",
+      "cargo": {
+        "args": [
+          "build",
+          "--release",
+          "--manifest-path=${workspaceFolder}/apps/desktop/src-tauri/Cargo.toml"
+        ]
+      },
+      "cwd": "${workspaceFolder}/apps/desktop/src-tauri",
+      "env": {
+        "RUST_BACKTRACE": "1"
+      },
+      "preLaunchTask": "ui:build"
+    },
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Tauri: Debug Frontend (Vite)",
+      "url": "http://localhost:1420",
+      "webRoot": "${workspaceFolder}/apps/desktop/src",
+      "sourceMapPathOverrides": {
+        "/@fs/*": "${workspaceFolder}/*",
+        "/@/*": "${workspaceFolder}/apps/desktop/src/*",
+        "/src/*": "${workspaceFolder}/apps/desktop/src/*"
       },
       "preLaunchTask": "ui:dev"
     }

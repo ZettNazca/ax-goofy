@@ -13,6 +13,21 @@ export { default as ProgressDialog } from "./ProgressDialog";
 export type { ProgressDialogProps } from "./ProgressDialog";
 export { default as ConflictDialog } from "./ConflictDialog";
 export type { ConflictDialogProps } from "./ConflictDialog";
+export {
+  buildConflictSummary,
+  middleEllipsis,
+  splitPathParentBase,
+  formatConflictBytes,
+  formatConflictDate,
+  conflictFileName,
+  CONFLICT_COPY_SOURCE_NEWER,
+  CONFLICT_COPY_DEST_NEWER,
+  CONFLICT_COPY_SAME_MTIME,
+  CONFLICT_COPY_PARTIAL_MTIME,
+  CONFLICT_COPY_SAME_SIZE,
+  CONFLICT_COPY_DIFF_SIZE,
+} from "./conflictDialogUtils";
+export type { ConflictSummaryChip } from "./conflictDialogUtils";
 export { default as CreateDirDialog } from "./CreateDirDialog";
 export type { CreateDirDialogProps } from "./CreateDirDialog";
 export { default as SearchDialog } from "./SearchDialog";

@@ -2,11 +2,17 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "desktop:vite",
+      "label": "ui:dev",
       "type": "shell",
       "isBackground": true,
       "command": "pnpm",
-      "args": ["--filter", "@explorasa/desktop", "run", "dev"],
+      "args": ["run", "dev"],
+      "options": {
+        "cwd": "${workspaceFolder}/apps/desktop",
+        "env": {
+          "TAURI_ENV_DEBUG": "true"
+        }
+      },
       "problemMatcher": {
         "owner": "custom",
         "pattern": {
@@ -15,8 +21,51 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": ".",
-          "endsPattern": "ready in"
+          "endsPattern": "(ready in|http://localhost:1420)"
         }
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "ui:build",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "build"],
+      "options": {
+        "cwd": "${workspaceFolder}/apps/desktop"
+      },
+      "problemMatcher": ["$tsc"],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "tauri:dev",
+      "type": "shell",
+      "isBackground": true,
+      "command": "pnpm",
+      "args": ["--filter", "@explorasa/desktop", "run", "tauri:dev"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": {
+        "owner": "custom",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "(http://localhost:1420|Finished dev|App ready)"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
       }
     }
   ]

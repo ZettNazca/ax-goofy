@@ -1,0 +1,11 @@
+[workspace]
+members = [
+    "apps/desktop/src-tauri",
+    "crates/explorasa-core-ops",
+    "crates/explorasa-archive",
+    "crates/explorasa-search",
+    "crates/explorasa-sync",
+    "crates/explorasa-remote",
+    "crates/explorasa-rename",
+]
+resolver = "2"
