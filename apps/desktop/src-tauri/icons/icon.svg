@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none" role="img" aria-label="Explorasa">
+  <!--
+    macOS icon canvas: 1024×1024, transparent corners (system applies squircle).
+    Artwork sits in the ~800px safe zone with 112px inset on each side.
+  -->
+  <defs>
+    <linearGradient id="shell" x1="112" y1="112" x2="912" y2="912" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="0.55" stop-color="#0d9488"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="titlebar" x1="512" y1="112" x2="512" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#115e59" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#115e59" stop-opacity="0.2"/>
+    </linearGradient>
+    <filter id="shadow" x="-12%" y="-12%" width="124%" height="124%">
+      <feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#042f2e" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#shadow)">
+    <!-- Dual-pane window (800×800, centered) -->
+    <rect x="112" y="112" width="800" height="800" rx="64" fill="url(#shell)"/>
+    <path
+      d="M112 176c0-35.346 28.654-64 64-64h672c35.346 0 64 28.654 64 64v96H112V176z"
+      fill="url(#titlebar)"
+    />
+
+    <!-- macOS window controls -->
+    <circle cx="184" cy="176" r="20" fill="#ff5f57"/>
+    <circle cx="248" cy="176" r="20" fill="#febc2e"/>
+    <circle cx="312" cy="176" r="20" fill="#28c840"/>
+
+    <!-- Pane divider -->
+    <rect x="507" y="296" width="10" height="552" rx="5" fill="#ffffff" fill-opacity="0.24"/>
+
+    <!-- Left pane: list -->
+    <g fill="#ffffff">
+      <rect x="160" y="336" width="300" height="34" rx="17" fill-opacity="0.95"/>
+      <rect x="160" y="402" width="248" height="34" rx="17" fill-opacity="0.78"/>
+      <rect x="160" y="468" width="276" height="34" rx="17" fill-opacity="0.62"/>
+      <rect x="160" y="534" width="212" height="34" rx="17" fill-opacity="0.48"/>
+      <rect x="160" y="600" width="260" height="34" rx="17" fill-opacity="0.36"/>
+      <rect x="160" y="666" width="228" height="34" rx="17" fill-opacity="0.28"/>
+    </g>
+
+    <!-- Right pane: grid -->
+    <g fill="#ffffff">
+      <rect x="564" y="336" width="116" height="116" rx="26" fill-opacity="0.92"/>
+      <rect x="704" y="336" width="116" height="116" rx="26" fill-opacity="0.72"/>
+      <rect x="564" y="476" width="116" height="116" rx="26" fill-opacity="0.58"/>
+      <rect x="704" y="476" width="116" height="116" rx="26" fill-opacity="0.46"/>
+      <rect x="564" y="616" width="116" height="116" rx="26" fill-opacity="0.34"/>
+      <rect x="704" y="616" width="116" height="116" rx="26" fill-opacity="0.26"/>
+    </g>
+
+    <!-- Transfer hint -->
+    <path
+      d="M472 512h48M512 484l14 28-14 28"
+      stroke="#ffffff"
+      stroke-opacity="0.55"
+      stroke-width="12"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>
