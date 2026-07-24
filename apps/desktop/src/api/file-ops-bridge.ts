@@ -45,8 +45,14 @@ export interface FileOpStarted {
 /** 冲突解决策略 */
 export type ConflictStrategy = "ask" | "overwrite" | "skip" | "autorename";
 
-/** 冲突选择 */
-export type ConflictChoice = "overwrite" | "skip" | "autorename";
+/** 冲突选择（含「对后续同样生效」） */
+export type ConflictChoice =
+  | "overwrite"
+  | "skip"
+  | "autorename"
+  | "overwrite_all"
+  | "skip_all"
+  | "autorename_all";
 
 // ---------------------------------------------------------------------------
 // 命令调用

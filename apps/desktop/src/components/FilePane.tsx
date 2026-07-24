@@ -2,9 +2,10 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { ColumnDef } from "@tanstack/react-table";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import {
-  fetchDirectory,
-  setActivePaneIndex,
-} from "../app/fileManagerSlice";
+  fetchDirectoryForTab,
+  selectActiveTab,
+  setFocusedPane,
+} from "../app/tabsSlice";
 import {
   ResizableTable,
   PathBreadcrumb,
@@ -114,7 +115,9 @@ const QuickSearchOverlay: React.FC<QuickSearchState> = ({
 
 const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
   const dispatch = useAppDispatch();
-  const pane = useAppSelector((state) => state.fileManager.panes[paneIndex]);
+  const activeTab = useAppSelector((state) => selectActiveTab(state, paneIndex));
+  const currentPath = activeTab?.path ?? "";
+  const entries = activeTab?.entries ?? [];
   const configState = useAppSelector((state) => state.config);
   const activePreset = useMemo(() => getActivePreset(configState), [configState]);
   const colorRules = configState.colorRules;
@@ -132,25 +135,25 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
   const { doCopy, doMove, doDelete, doRename, doCreateDir } = useFileOps();
 
   /** 当前路径是否处于归档内部 */
-  const currentVP = parseVirtualPath(pane.currentPath);
+  const currentVP = parseVirtualPath(currentPath);
   const isInArchive = currentVP.isArchive;
 
   /** 当前路径是否为远程路径 */
-  const isRemote = isRemotePath(pane.currentPath);
-  const remoteParsed = isRemote ? parseRemotePath(pane.currentPath) : null;
+  const isRemote = isRemotePath(currentPath);
+  const remoteParsed = isRemote ? parseRemotePath(currentPath) : null;
   const remoteSession = useAppSelector((state) =>
     remoteParsed ? state.remote.sessions[remoteParsed.sessionId] : null
   );
 
   /** 可见条目（过滤隐藏文件） */
-  const visibleEntries = pane.entries.filter(
+  const visibleEntries = entries.filter(
     (entry: FileEntry) => !entry.name.startsWith(".")
   );
 
   /** 目录切换时清空选择 */
   useEffect(() => {
     setSelectedRowKeys([]);
-  }, [pane.currentPath]);
+  }, [currentPath]);
 
   /** 获取选中文件的完整路径列表（优先用选中项，否则用光标所在项） */
   const getSelectedPaths = useCallback(
@@ -164,12 +167,12 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       return keys
         .map((key) => {
           const entry = visibleEntries[key as number];
-          if (!entry || !pane.currentPath) return null;
-          return joinPath(pane.currentPath, entry.name);
+          if (!entry || !currentPath) return null;
+          return joinPath(currentPath, entry.name);
         })
         .filter(Boolean) as string[];
     },
-    [selectedRowKeys, visibleEntries, pane.currentPath]
+    [selectedRowKeys, visibleEntries, currentPath]
   );
 
   /* ---- 键盘导航 hook ---- */
@@ -177,18 +180,18 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
     useKeyboardNav({
       paneIndex,
       entries: visibleEntries,
-      currentPath: pane.currentPath,
+      currentPath: currentPath,
       selectedRowKeys,
       onSelectionChange: setSelectedRowKeys,
       onNavigateToDir: (dirName) => {
-        if (!pane.currentPath) return;
-        const nextPath = joinPath(pane.currentPath, dirName);
-        dispatch(fetchDirectory({ paneIndex, path: nextPath }));
+        if (!currentPath) return;
+        const nextPath = joinPath(currentPath, dirName);
+        dispatch(fetchDirectoryForTab({ paneIndex, path: nextPath }));
       },
       onNavigateToArchive: (fileName) => {
-        if (!pane.currentPath) return;
-        const nextPath = joinPath(pane.currentPath, fileName);
-        dispatch(fetchDirectory({ paneIndex, path: nextPath }));
+        if (!currentPath) return;
+        const nextPath = joinPath(currentPath, fileName);
+        dispatch(fetchDirectoryForTab({ paneIndex, path: nextPath }));
       },
       onNavigateToParent: () => {
         if (isRemote && remoteParsed) {
@@ -196,14 +199,14 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
           if (remoteParts.length > 0) {
             const parentRemote = "/" + remoteParts.slice(0, -1).join("/");
             const parentPath = buildRemotePath(remoteParsed.sessionId, parentRemote || "/");
-            dispatch(fetchDirectory({ paneIndex, path: parentPath }));
+            dispatch(fetchDirectoryForTab({ paneIndex, path: parentPath }));
           }
           return;
         }
-        const parts = pane.currentPath.split(/[\\/]/).filter(Boolean);
+        const parts = currentPath.split(/[\\/]/).filter(Boolean);
         if (parts.length > 1) {
           const parentPath = "/" + parts.slice(0, -1).join("/");
-          dispatch(fetchDirectory({ paneIndex, path: parentPath }));
+          dispatch(fetchDirectoryForTab({ paneIndex, path: parentPath }));
         }
       },
       renamingIndex,
@@ -296,10 +299,10 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
   const handleRenameSubmit = useCallback(() => {
     if (renamingIndex === null) return;
     const entry = visibleEntries[renamingIndex];
-    if (!entry || !pane.currentPath) return;
+    if (!entry || !currentPath) return;
     const trimmed = renameValue.trim();
     if (trimmed && trimmed !== entry.name) {
-      const oldPath = joinPath(pane.currentPath, entry.name);
+      const oldPath = joinPath(currentPath, entry.name);
       doRename(oldPath, trimmed, paneIndex);
     }
     setRenamingIndex(null);
@@ -308,7 +311,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
     renamingIndex,
     renameValue,
     visibleEntries,
-    pane.currentPath,
+    currentPath,
     paneIndex,
     doRename,
   ]);
@@ -368,10 +371,10 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       return (
         <a
           onClick={() => {
-            if (!pane.currentPath) return;
+            if (!currentPath) return;
             if (record.isDirectory || nameIsArchive) {
-              const nextPath = joinPath(pane.currentPath, record.name);
-              dispatch(fetchDirectory({ paneIndex, path: nextPath }));
+              const nextPath = joinPath(currentPath, record.name);
+              dispatch(fetchDirectoryForTab({ paneIndex, path: nextPath }));
             }
           }}
           className={`cursor-pointer hover:underline ${defaultColorCls} ${colorClasses}`}
@@ -382,7 +385,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
         </a>
       );
     },
-    [renamingIndex, renameValue, handleRenameSubmit, colorRules, pane.currentPath, dispatch, paneIndex]
+    [renamingIndex, renameValue, handleRenameSubmit, colorRules, currentPath, dispatch, paneIndex]
   );
 
   /** 根据 ColumnConfig 生成 TanStack ColumnDef */
@@ -472,7 +475,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
 
   /* ---- 面包屑导航 ---- */
   const handleBreadcrumbClick = (index: number) => {
-    const parts = pane.currentPath.split(/[\\/]/).filter(Boolean);
+    const parts = currentPath.split(/[\\/]/).filter(Boolean);
     let newPath = "";
     if (parts.length > 0) {
       newPath = "/" + parts.slice(0, index + 1).join("/");
@@ -482,12 +485,12 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
     } else {
       newPath = "/";
     }
-    dispatch(fetchDirectory({ paneIndex, path: newPath }));
+    dispatch(fetchDirectoryForTab({ paneIndex, path: newPath }));
   };
 
   /* ---- 设备栏点击 ---- */
   const handleDeviceClick = (mountPath: string) => {
-    dispatch(fetchDirectory({ paneIndex, path: mountPath }));
+    dispatch(fetchDirectoryForTab({ paneIndex, path: mountPath }));
   };
 
   /* ---- 焦点指示器样式 ---- */
@@ -498,7 +501,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
   /* ---- 点击窗格任意位置时激活 ---- */
   const handleFocus = useCallback(() => {
     if (!isFocused) {
-      dispatch(setActivePaneIndex(paneIndex));
+      dispatch(setFocusedPane(paneIndex));
     }
   }, [isFocused, dispatch, paneIndex]);
 
@@ -513,7 +516,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       {layoutConfig.showDriveButtons && (
         <DeviceBar
           devices={devices}
-          currentPath={pane.currentPath}
+          currentPath={currentPath}
           onDeviceClick={handleDeviceClick}
         />
       )}
@@ -532,7 +535,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
           />
         )}
         <PathBreadcrumb
-          path={isRemote && remoteParsed ? remoteParsed.remotePath : pane.currentPath}
+          path={isRemote && remoteParsed ? remoteParsed.remotePath : currentPath}
           onClick={handleBreadcrumbClick}
         />
       </div>
@@ -541,7 +544,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       <div className="flex-1 min-h-0 relative" ref={contentRef}>
         <div className="overflow-y-auto h-full box-border">
           <ResizableTable
-            key={pane.currentPath}
+            key={currentPath}
             columns={columns}
             dataSource={visibleEntries.map(
               (entry: FileEntry, idx: number) => ({
@@ -561,7 +564,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
 
       {/* 底部状态栏 */}
       <div className="flex items-center border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-300 px-4 py-0 h-auto leading-none">
-        <span>{pane.entries.length} items, 已选中 {selectedRowKeys.length} 项</span>
+        <span>{entries.length} items, 已选中 {selectedRowKeys.length} 项</span>
         {isInArchive && (
           <span className="ml-2 text-amber-500 dark:text-amber-400">
             [归档浏览]
@@ -614,9 +617,9 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       {/* F7 新建文件夹对话框 */}
       {showCreateDir && (
         <CreateDirDialog
-          currentPath={pane.currentPath}
+          currentPath={currentPath}
           onCreate={(name) => {
-            doCreateDir(pane.currentPath, name, paneIndex);
+            doCreateDir(currentPath, name, paneIndex);
             setShowCreateDir(false);
           }}
           onCancel={() => setShowCreateDir(false)}
@@ -627,13 +630,13 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       {showCompress && (
         <CompressDialog
           files={getSelectedPaths(cursorIndex)}
-          defaultDir={pane.currentPath}
+          defaultDir={currentPath}
           onConfirm={({ archivePath, format }) => {
             const sources = getSelectedPaths(cursorIndex);
             compressFiles(sources, archivePath, format)
               .then(() => {
                 setShowCompress(false);
-                dispatch(fetchDirectory({ paneIndex, path: pane.currentPath }));
+                dispatch(fetchDirectoryForTab({ paneIndex, path: currentPath }));
               })
               .catch((err) => {
                 window.alert(`打包失败: ${err}`);

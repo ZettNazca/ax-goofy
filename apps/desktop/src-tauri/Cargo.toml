@@ -19,6 +19,12 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-shell = "2"
 tauri-plugin-os = "2"
+explorasa-core-ops = { path = "../../../crates/explorasa-core-ops" }
+explorasa-archive = { path = "../../../crates/explorasa-archive" }
+explorasa-search = { path = "../../../crates/explorasa-search" }
+explorasa-sync = { path = "../../../crates/explorasa-sync" }
+explorasa-remote = { path = "../../../crates/explorasa-remote" }
+explorasa-rename = { path = "../../../crates/explorasa-rename" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 log = "0.4"

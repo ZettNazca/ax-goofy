@@ -5,7 +5,7 @@
     "identifier": "com.explorasa.filemanager",
     "build": {
         "frontendDist": "../dist",
-        "devUrl": "http://localhost:1420",
+        "devUrl": "http://localhost:1422",
         "beforeDevCommand": {
             "script": "pnpm run dev",
             "cwd": "../"

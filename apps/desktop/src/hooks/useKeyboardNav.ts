@@ -7,10 +7,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type React from "react";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
-import {
-  toggleActivePane,
-  setActivePaneIndex,
-} from "../app/fileManagerSlice";
+import { setFocusedPane } from "../app/tabsSlice";
 import { isArchiveFile } from "../api/archive-bridge";
 
 /* ------------------------------------------------------------------ */
@@ -127,10 +124,10 @@ export function useKeyboardNav({
   containerRef,
 }: UseKeyboardNavOptions): UseKeyboardNavReturn {
   const dispatch = useAppDispatch();
-  const activePaneIndex = useAppSelector(
-    (s) => s.fileManager.activePaneIndex
+  const focusedPaneIndex = useAppSelector(
+    (s) => s.tabs.focusedPaneIndex
   );
-  const isFocused = activePaneIndex === paneIndex;
+  const isFocused = focusedPaneIndex === paneIndex;
 
   /* ---- 本地状态 ---- */
   const [cursorIndex, setCursorIndex] = useState(0);
@@ -275,7 +272,7 @@ export function useKeyboardNav({
     (e: React.KeyboardEvent) => {
       /* 点击非活动窗格时自动激活（click-to-focus 辅助） */
       if (!isFocused) {
-        dispatch(setActivePaneIndex(paneIndex));
+        dispatch(setFocusedPane(paneIndex));
         return;
       }
 
@@ -301,7 +298,7 @@ export function useKeyboardNav({
       /* ---- Tab: 切换活动窗格 ---- */
       if (key === "Tab" && !shiftKey && !hasCtrl && !altKey) {
         e.preventDefault();
-        dispatch(toggleActivePane());
+        dispatch(setFocusedPane(focusedPaneIndex === 0 ? 1 : 0));
         return;
       }
 
@@ -495,6 +492,7 @@ export function useKeyboardNav({
     [
       isFocused,
       paneIndex,
+      focusedPaneIndex,
       entries,
       cursorIndex,
       maxIndex,

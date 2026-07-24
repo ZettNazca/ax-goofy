@@ -650,8 +650,11 @@ const App: React.FC = () => {
           onOverwrite={() => doResolveConflict(conflict.opId, "overwrite")}
           onSkip={() => doResolveConflict(conflict.opId, "skip")}
           onAutoRename={() => doResolveConflict(conflict.opId, "autorename")}
-          onOverwriteAll={() => doResolveConflict(conflict.opId, "overwrite")}
-          onSkipAll={() => doResolveConflict(conflict.opId, "skip")}
+          onOverwriteAll={() => doResolveConflict(conflict.opId, "overwrite_all")}
+          onSkipAll={() => doResolveConflict(conflict.opId, "skip_all")}
+          onAutoRenameAll={() =>
+            doResolveConflict(conflict.opId, "autorename_all")
+          }
         />
       )}
 

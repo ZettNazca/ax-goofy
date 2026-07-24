@@ -16,6 +16,6 @@ describe("desktop-dev-port 配置", () => {
     });
 
     it("当前与文档约定的桌面开发端口一致", () => {
-        expect(desktopDevPort.port).toBe(1420);
+        expect(desktopDevPort.port).toBe(1422);
     });
 });

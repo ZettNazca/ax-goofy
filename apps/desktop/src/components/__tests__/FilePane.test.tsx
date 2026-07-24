@@ -6,7 +6,7 @@ import configureStore from "redux-mock-store";
 import { configureStore as configureRealStore } from "@reduxjs/toolkit";
 import FilePane from "../FilePane";
 import * as redux from "../../app/hooks";
-import { fetchDirectory } from "../../app/fileManagerSlice";
+import { fetchDirectoryForTab } from "../../app/tabsSlice";
 import type { RootState } from "../../app/store";
 import fileManagerReducer from "../../app/fileManagerSlice";
 import fileOpsReducer from "../../app/fileOpsSlice";
@@ -29,9 +29,9 @@ jest.mock("rc-util/lib/getScrollBarSize", () => ({
 
 jest.mock("../../app/hooks");
 
-jest.mock("../../app/fileManagerSlice", () => ({
-    ...jest.requireActual("../../app/fileManagerSlice"),
-    fetchDirectory: jest.fn(() => ({ type: "fileManager/fetchDirectory" })),
+jest.mock("../../app/tabsSlice", () => ({
+    ...jest.requireActual("../../app/tabsSlice"),
+    fetchDirectoryForTab: jest.fn(() => ({ type: "tabs/fetchDirectoryForTab" })),
 }));
 
 /** 与 store.ts 一致，用于生成完整的 RootState 默认值 */
@@ -52,6 +52,32 @@ const referenceStore = configureRealStore({
 });
 
 const defaultRootState: RootState = referenceStore.getState();
+
+const paneEntries = [
+    { name: "Documents", isDirectory: true },
+    {
+        name: "file.txt",
+        isDirectory: false,
+        size: 123456,
+    },
+];
+
+const paneTabState = {
+    tabs: [
+        {
+            id: "tab-test",
+            path: "/Users/test",
+            label: "test",
+            entries: paneEntries,
+            scrollPosition: 0,
+            sortColumn: "name",
+            sortDirection: "asc" as const,
+            selectedItems: [],
+            isLocked: false,
+        },
+    ],
+    activeTabIndex: 0,
+};
 
 jest.mock("../../hooks/useFileOps", () => ({
     useFileOps: () => ({
@@ -235,25 +261,9 @@ describe("FilePane", () => {
     beforeEach(() => {
         store = mockStore({
             ...defaultRootState,
-            fileManager: {
-                panes: [
-                    {
-                        currentPath: "/Users/test",
-                        entries: [
-                            { name: "Documents", isDirectory: true },
-                            {
-                                name: "file.txt",
-                                isDirectory: false,
-                                size: 123456,
-                            },
-                        ],
-                    },
-                    {
-                        currentPath: "/Users/test",
-                        entries: [],
-                    },
-                ],
-                activePaneIndex: 0,
+            tabs: {
+                panes: [paneTabState, { ...paneTabState, tabs: [{ ...paneTabState.tabs[0], entries: [] }] }],
+                focusedPaneIndex: 0,
             },
         });
         dispatch = jest.fn();
@@ -261,7 +271,7 @@ describe("FilePane", () => {
         (redux.useAppSelector as jest.Mock).mockImplementation((fn) =>
             fn(store.getState())
         );
-        (fetchDirectory as unknown as jest.Mock).mockClear();
+        (fetchDirectoryForTab as unknown as jest.Mock).mockClear();
     });
 
     it("renders breadcrumb and table", async () => {
@@ -276,7 +286,7 @@ describe("FilePane", () => {
         expect(screen.getByText("120.56 KB")).toBeInTheDocument();
     });
 
-    it("dispatches fetchDirectory when folder is clicked", async () => {
+    it("dispatches fetchDirectoryForTab when folder is clicked", async () => {
         await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
@@ -284,13 +294,13 @@ describe("FilePane", () => {
         );
         fireEvent.click(screen.getByText("Documents"));
         expect(dispatch).toHaveBeenCalled();
-        expect(fetchDirectory).toHaveBeenCalledWith({
+        expect(fetchDirectoryForTab).toHaveBeenCalledWith({
             paneIndex: 0,
             path: "/Users/test/Documents",
         });
     });
 
-    it("does not dispatch fetchDirectory when file is clicked", async () => {
+    it("does not dispatch fetchDirectoryForTab when file is clicked", async () => {
         await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
@@ -299,10 +309,10 @@ describe("FilePane", () => {
         const fileLink = screen.getByText("file.txt");
         fireEvent.click(fileLink);
         expect(dispatch).not.toHaveBeenCalled();
-        expect(fetchDirectory).not.toHaveBeenCalled();
+        expect(fetchDirectoryForTab).not.toHaveBeenCalled();
     });
 
-    it("dispatches fetchDirectory when breadcrumb is clicked", async () => {
+    it("dispatches fetchDirectoryForTab when breadcrumb is clicked", async () => {
         await renderFilePane(
             <Provider store={store}>
                 <FilePane paneIndex={0} />
@@ -310,7 +320,7 @@ describe("FilePane", () => {
         );
         fireEvent.click(screen.getByText("Users"));
         expect(dispatch).toHaveBeenCalled();
-        expect(fetchDirectory).toHaveBeenCalledWith({
+        expect(fetchDirectoryForTab).toHaveBeenCalledWith({
             paneIndex: 0,
             path: "/Users",
         });

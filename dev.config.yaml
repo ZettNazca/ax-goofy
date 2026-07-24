@@ -5,7 +5,7 @@ packageManager: pnpm
 demos:
   - name: 桌面（Tauri + Vite + React）
     value: desktop
-    description: Tauri 应用；Vite http://localhost:1420
+    description: Tauri 应用；Vite http://localhost:1422
     package: "@explorasa/desktop"
     args: ["run", "tauri:dev"]
   - name: 站点（GitHub Pages）

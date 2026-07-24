@@ -22,6 +22,7 @@ use commands::remote_commands::{
     connect_remote, disconnect_remote, list_remote_dir, remote_download, remote_upload,
     RemoteSessionStore,
 };
+use explorasa_core_ops::OpStrategyRegistry;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::Emitter;
 
@@ -124,6 +125,7 @@ pub fn run() {
         })
         .manage(CancelRegistry::new())
         .manage(ConflictWaiter::new())
+        .manage(OpStrategyRegistry::new())
         .manage(SearchCancelRegistry::new())
         .manage(ProcessTable::new())
         .manage(RenameUndoStore::new())

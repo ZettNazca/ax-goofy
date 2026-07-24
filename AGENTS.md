@@ -2,6 +2,7 @@
 
 ## 仓库边界
 
+- **`crates/*`**：Rust 领域业务 Crate（`Cargo.toml` 根工作空间），所有 Backend 逻辑解耦为 Workspace Packages。
 - **`apps/desktop`**：Tauri 应用；**`dev`/`build` = Vite**（与 Tauri 模板一致）；**`tauri:dev`/`tauri:build`** = Tauri。
 - **`packages/*`**：仅共享组件。
 - **`site/`**：GitHub Pages 站点。
@@ -15,10 +16,24 @@
 - Playwright（Web 夹具）：`pnpm --filter @explorasa/desktop e2e`
 - 说明与 Tauri 真壳 E2E 约定：根目录 **`README.md`** / **`README.en.md`**（RFC-013）
 
+## Agent 自主调试（勿推给用户）
+
+规则：**`.cursor/rules/explorasa-agent-debug.mdc`**（`alwaysApply`）
+
+| 命令 | 用途 |
+|------|------|
+| `pnpm --filter @explorasa/desktop run agent:debug health` | 探测 Vite `http://localhost:1422` |
+| `pnpm --filter @explorasa/desktop run agent:debug rust-test` | Rust `cargo test` |
+| `pnpm --filter @explorasa/desktop run agent:debug e2e-smoke` | Playwright 冒烟（自动起 Vite） |
+| `RUST_BACKTRACE=1 pnpm desktop` | 完整 Tauri 壳 + 栈追踪（Shell 后台） |
+
+前端 UI：后台 `pnpm --filter @explorasa/desktop dev` → Playwright / Chrome DevTools MCP 打开 dev URL。  
+用户 IDE 断点：`.vscode/launch.json`（仅用户明确要求时用）。
+
 ## RFC 工作流 Skill
 
 - **管理 / 接话（优先）**：`.cursor/skills/explorasa-rfc-management/SKILL.md`  
-  - 用户意图 → 动作顺序；**进度以根目录 `ROADMAP.md` 为唯一权威**；规格在 `docs/rfc/NNN-*.md`，命名与更新流程见 **explorasa-rfc-workflow**；`TASK_TRACKING` 冲刺台账；会话收尾自检。
+  - 用户意图 → 动作顺序；**进度以 `.spec/ROADMAP.md` 为唯一权威**；规格在 `.spec/rfc/NNN-*.md`；`TASK_TRACKING` 冲刺台账。
 - **规范细则**：`.cursor/skills/explorasa-rfc-workflow/SKILL.md`  
   1. **新建 / 更新 RFC**（`docs/rfc/NNN-*.md`，与 **`ROADMAP.md`** 编号/阶段一致；细则见 **`explorasa-rfc-workflow`** 正文）
   2. **何时更新 `ROADMAP.md`**：开工、完工、取消、新增 RFC 时同步进度表

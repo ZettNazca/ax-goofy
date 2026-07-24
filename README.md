@@ -61,4 +61,4 @@ pnpm desktop:build    # tauri build 打桌面安装包
 
 ### 桌面开发端口占用
 
-若出现 `Port 1420 is already in use`：`pnpm dev`（及 `tauri dev` 的 `beforeDevCommand`）会先尝试释放 **`apps/desktop/config/desktop-dev-port.json`** 中配置的端口。若仍失败，请手动结束占用进程（例如 `lsof -i :1420`）。**修改该 JSON 中的端口时**，须同步更新 `apps/desktop/src-tauri/tauri.conf.json` 的 `build.devUrl`。
+若出现 `Port 1422 is already in use`：`pnpm dev`（及 `tauri dev` 的 `beforeDevCommand`）会先尝试释放 **`apps/desktop/config/desktop-dev-port.json`** 中配置的端口。若仍失败，请手动结束占用进程（例如 `lsof -i :1422`）。**修改该 JSON 中的端口时**，须同步更新 `apps/desktop/src-tauri/tauri.conf.json` 的 `build.devUrl`。

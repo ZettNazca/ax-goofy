@@ -9,9 +9,11 @@
         "build": "vite build",
         "preview": "vite preview",
         "tauri:dev": "tauri dev",
+        "tauri:dev:debug": "RUST_BACKTRACE=1 tauri dev",
         "tauri:build": "tauri build",
         "test": "jest",
         "e2e": "E2E_TEST=1 playwright test",
+        "agent:debug": "node ./scripts/agent-debug.mjs",
         "clean": "rm -rf dist"
     },
     "dependencies": {
@@ -29,7 +31,7 @@
         "@radix-ui/themes": "^3.2.1",
         "@reduxjs/toolkit": "^1.9.3",
         "@tanstack/react-table": "^8.21.3",
-        "@tauri-apps/api": "^2",
+        "@tauri-apps/api": "^2.11.1",
         "framer-motion": "^9.0.2",
         "i18next": "^25.2.1",
         "react": "^18.2.0",
@@ -41,7 +43,7 @@
     "devDependencies": {
         "@playwright/test": "^1.29.2",
         "@tailwindcss/postcss": "^4.1.10",
-        "@tauri-apps/cli": "^2",
+        "@tauri-apps/cli": "^2.11.4",
         "@testing-library/dom": "^10.4.0",
         "@testing-library/jest-dom": "^6.6.3",
         "@testing-library/react": "^14.0.0",

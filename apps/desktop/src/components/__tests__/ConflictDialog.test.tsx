@@ -10,6 +10,7 @@ describe("ConflictDialog", () => {
         onAutoRename: jest.fn(),
         onOverwriteAll: jest.fn(),
         onSkipAll: jest.fn(),
+        onAutoRenameAll: jest.fn(),
     };
 
     const baseProps = {
@@ -67,5 +68,10 @@ describe("ConflictDialog", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "全部跳过" }));
         expect(handlers.onSkipAll).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "全部自动重命名" }),
+        );
+        expect(handlers.onAutoRenameAll).toHaveBeenCalledTimes(1);
     });
 });

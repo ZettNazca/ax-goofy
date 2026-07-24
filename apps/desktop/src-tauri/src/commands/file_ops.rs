@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
+use explorasa_core_ops::{split_conflict_choice, OpStrategyRegistry, SymlinkCycleGuard};
 use tauri::{AppHandle, Emitter};
 use tokio::fs;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -266,7 +267,7 @@ async fn copy_file_chunked(
     Ok(())
 }
 
-/// 递归复制目录结构
+/// 递归复制目录结构（不跟随符号链接；目录 inode 防环）
 async fn copy_dir_recursive(
     src: &Path,
     dest: &Path,
@@ -274,9 +275,13 @@ async fn copy_dir_recursive(
     progress: &mut FileOpProgress,
     last_emit: &mut Instant,
     cancel_rx: &mut tokio::sync::watch::Receiver<bool>,
-    strategy: &str,
+    op_id: &str,
+    strategy_registry: &OpStrategyRegistry,
     conflict_waiter: &ConflictWaiter,
+    cycle_guard: &mut SymlinkCycleGuard,
 ) -> Result<(), String> {
+    cycle_guard.enter_directory(src)?;
+
     fs::create_dir_all(dest)
         .await
         .map_err(|e| format!("创建目录 {} 失败: {}", dest.display(), e))?;
@@ -290,10 +295,21 @@ async fn copy_dir_recursive(
             return Err("操作已取消".to_string());
         }
 
+        let ft = entry
+            .file_type()
+            .await
+            .map_err(|e| format!("读取文件类型失败: {}", e))?;
         let src_child = entry.path();
         let dest_child = dest.join(entry.file_name());
 
-        if src_child.is_dir() {
+        if ft.is_symlink() {
+            copy_symlink(&src_child, &dest_child).await?;
+            progress.files_done += 1;
+            maybe_emit_progress(app, progress, last_emit);
+            continue;
+        }
+
+        if ft.is_dir() {
             Box::pin(copy_dir_recursive(
                 &src_child,
                 &dest_child,
@@ -301,8 +317,10 @@ async fn copy_dir_recursive(
                 progress,
                 last_emit,
                 cancel_rx,
-                strategy,
+                op_id,
+                strategy_registry,
                 conflict_waiter,
+                cycle_guard,
             ))
             .await?;
         } else {
@@ -310,8 +328,8 @@ async fn copy_dir_recursive(
                 &src_child,
                 &dest_child,
                 app,
-                &progress.op_id,
-                strategy,
+                op_id,
+                strategy_registry,
                 conflict_waiter,
             )
             .await?;
@@ -328,20 +346,54 @@ async fn copy_dir_recursive(
     Ok(())
 }
 
+/// 复制符号链接本身（不跟随目标）
+async fn copy_symlink(src: &Path, dest: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let target = std::fs::read_link(src)
+            .map_err(|e| format!("读取符号链接 {} 失败: {}", src.display(), e))?;
+        if dest.exists() {
+            fs::remove_file(dest)
+                .await
+                .map_err(|e| format!("替换已有目标 {} 失败: {}", dest.display(), e))?;
+        }
+        symlink(&target, dest).map_err(|e| {
+            format!(
+                "创建符号链接 {} → {} 失败: {}",
+                dest.display(),
+                target.display(),
+                e
+            )
+        })?;
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (src, dest);
+        Err("当前平台不支持复制符号链接".to_string())
+    }
+}
+
 /// 检查目标是否存在冲突，根据策略决定行为
 async fn resolve_dest_conflict(
     src: &Path,
     dest: &Path,
     app: &AppHandle,
     op_id: &str,
-    strategy: &str,
+    strategy_registry: &OpStrategyRegistry,
     conflict_waiter: &ConflictWaiter,
 ) -> Result<Option<PathBuf>, String> {
     if !dest.exists() {
         return Ok(Some(dest.to_path_buf()));
     }
 
-    match strategy {
+    let strategy = strategy_registry
+        .get(op_id)
+        .await
+        .unwrap_or_else(|| "ask".to_string());
+
+    match strategy.as_str() {
         "overwrite" => Ok(Some(dest.to_path_buf())),
         "skip" => Ok(None),
         "autorename" => Ok(Some(auto_rename(dest))),
@@ -395,9 +447,14 @@ pub async fn copy_files(
     strategy: String,
     cancel_registry: tauri::State<'_, CancelRegistry>,
     conflict_waiter: tauri::State<'_, ConflictWaiter>,
+    strategy_registry: tauri::State<'_, OpStrategyRegistry>,
 ) -> Result<String, String> {
     let (op_id, mut cancel_rx) = cancel_registry.register().await;
+    strategy_registry.register(&op_id, strategy).await;
     let dest_path = PathBuf::from(&dest);
+    let waiter_ref = &*conflict_waiter;
+    let registry_ref = &*strategy_registry;
+    let mut cycle_guard = SymlinkCycleGuard::new();
 
     // 先扫描总大小和文件数
     let mut total_bytes: u64 = 0;
@@ -435,65 +492,74 @@ pub async fn copy_files(
     let _ = app.emit("file-op-progress", progress.clone());
     let mut last_emit = Instant::now();
     let ret_id = op_id.clone();
-    let waiter_ref = &*conflict_waiter;
 
-    for s in &sources {
-        if *cancel_rx.borrow() {
-            break;
-        }
-        let src_path = PathBuf::from(s);
-        let target = dest_path.join(src_path.file_name().unwrap_or_default());
+    let run_result: Result<(), String> = async {
+        for s in &sources {
+            if *cancel_rx.borrow() {
+                break;
+            }
+            let src_path = PathBuf::from(s);
+            let target = dest_path.join(src_path.file_name().unwrap_or_default());
 
-        if src_path.is_dir() {
-            copy_dir_recursive(
-                &src_path,
-                &target,
-                &app,
-                &mut progress,
-                &mut last_emit,
-                &mut cancel_rx,
-                &strategy,
-                waiter_ref,
-            )
-            .await?;
-        } else {
-            let actual_dest = resolve_dest_conflict(
-                &src_path,
-                &target,
-                &app,
-                &op_id,
-                &strategy,
-                waiter_ref,
-            )
-            .await?;
-
-            if let Some(d) = actual_dest {
-                copy_file_chunked(
+            if src_path.is_dir() {
+                copy_dir_recursive(
                     &src_path,
-                    &d,
+                    &target,
                     &app,
                     &mut progress,
                     &mut last_emit,
                     &mut cancel_rx,
+                    &op_id,
+                    registry_ref,
+                    waiter_ref,
+                    &mut cycle_guard,
                 )
                 .await?;
-                progress.files_done += 1;
+            } else {
+                let actual_dest = resolve_dest_conflict(
+                    &src_path,
+                    &target,
+                    &app,
+                    &op_id,
+                    registry_ref,
+                    waiter_ref,
+                )
+                .await?;
+
+                if let Some(d) = actual_dest {
+                    copy_file_chunked(
+                        &src_path,
+                        &d,
+                        &app,
+                        &mut progress,
+                        &mut last_emit,
+                        &mut cancel_rx,
+                    )
+                    .await?;
+                    progress.files_done += 1;
+                }
             }
         }
+        Ok(())
     }
+    .await;
 
     let _ = app.emit("file-op-progress", progress.clone());
+    let error_msg = run_result.as_ref().err().cloned();
+    let success = run_result.is_ok();
     let _ = app.emit(
         "file-op-complete",
         FileOpResult {
             op_id: op_id.clone(),
-            success: true,
+            success,
             files_processed: progress.files_done,
-            error: None,
+            error: error_msg,
         },
     );
 
+    strategy_registry.remove(&op_id).await;
     cancel_registry.remove(&op_id).await;
+    run_result?;
     Ok(ret_id)
 }
 
@@ -505,9 +571,14 @@ pub async fn move_files(
     strategy: String,
     cancel_registry: tauri::State<'_, CancelRegistry>,
     conflict_waiter: tauri::State<'_, ConflictWaiter>,
+    strategy_registry: tauri::State<'_, OpStrategyRegistry>,
 ) -> Result<String, String> {
     let (op_id, mut cancel_rx) = cancel_registry.register().await;
+    strategy_registry.register(&op_id, strategy).await;
     let dest_path = PathBuf::from(&dest);
+    let waiter_ref = &*conflict_waiter;
+    let registry_ref = &*strategy_registry;
+    let mut cycle_guard = SymlinkCycleGuard::new();
 
     let mut total_bytes: u64 = 0;
     let mut total_files: u32 = 0;
@@ -544,96 +615,103 @@ pub async fn move_files(
     let _ = app.emit("file-op-progress", progress.clone());
     let mut last_emit = Instant::now();
     let ret_id = op_id.clone();
-    let waiter_ref = &*conflict_waiter;
 
-    for s in &sources {
-        if *cancel_rx.borrow() {
-            break;
-        }
-        let src_path = PathBuf::from(s);
-        let target = dest_path.join(src_path.file_name().unwrap_or_default());
-
-        let actual_dest = resolve_dest_conflict(
-            &src_path,
-            &target,
-            &app,
-            &op_id,
-            &strategy,
-            waiter_ref,
-        )
-        .await?;
-
-        let Some(final_dest) = actual_dest else {
-            continue;
-        };
-
-        // 尝试同分区 rename（零拷贝）
-        match fs::rename(&src_path, &final_dest).await {
-            Ok(_) => {
-                if src_path.is_dir() {
-                    let (_, files) = calc_dir_size(&final_dest).await;
-                    progress.files_done += files;
-                    progress.bytes_done = progress.bytes_total;
-                } else {
-                    progress.files_done += 1;
-                    if let Ok(meta) = std::fs::metadata(&final_dest) {
-                        progress.bytes_done += meta.len();
-                    }
-                }
-                maybe_emit_progress(&app, &progress, &mut last_emit);
+    let run_result: Result<(), String> = async {
+        for s in &sources {
+            if *cancel_rx.borrow() {
+                break;
             }
-            Err(e) => {
-                // 跨分区退化为 copy + delete
-                if e.raw_os_error() == Some(18) || e.to_string().contains("cross-device") {
+            let src_path = PathBuf::from(s);
+            let target = dest_path.join(src_path.file_name().unwrap_or_default());
+
+            let actual_dest = resolve_dest_conflict(
+                &src_path,
+                &target,
+                &app,
+                &op_id,
+                registry_ref,
+                waiter_ref,
+            )
+            .await?;
+
+            let Some(final_dest) = actual_dest else {
+                continue;
+            };
+
+            match fs::rename(&src_path, &final_dest).await {
+                Ok(_) => {
                     if src_path.is_dir() {
-                        copy_dir_recursive(
-                            &src_path,
-                            &final_dest,
-                            &app,
-                            &mut progress,
-                            &mut last_emit,
-                            &mut cancel_rx,
-                            &strategy,
-                            waiter_ref,
-                        )
-                        .await?;
-                        fs::remove_dir_all(&src_path)
-                            .await
-                            .map_err(|e| format!("删除源目录失败: {}", e))?;
+                        let (_, files) = calc_dir_size(&final_dest).await;
+                        progress.files_done += files;
+                        progress.bytes_done = progress.bytes_total;
                     } else {
-                        copy_file_chunked(
-                            &src_path,
-                            &final_dest,
-                            &app,
-                            &mut progress,
-                            &mut last_emit,
-                            &mut cancel_rx,
-                        )
-                        .await?;
-                        fs::remove_file(&src_path)
-                            .await
-                            .map_err(|e| format!("删除源文件失败: {}", e))?;
                         progress.files_done += 1;
+                        if let Ok(meta) = std::fs::metadata(&final_dest) {
+                            progress.bytes_done += meta.len();
+                        }
                     }
-                } else {
-                    return Err(format!("移动 {} 失败: {}", src_path.display(), e));
+                    maybe_emit_progress(&app, &progress, &mut last_emit);
+                }
+                Err(e) => {
+                    if e.raw_os_error() == Some(18) || e.to_string().contains("cross-device") {
+                        if src_path.is_dir() {
+                            copy_dir_recursive(
+                                &src_path,
+                                &final_dest,
+                                &app,
+                                &mut progress,
+                                &mut last_emit,
+                                &mut cancel_rx,
+                                &op_id,
+                                registry_ref,
+                                waiter_ref,
+                                &mut cycle_guard,
+                            )
+                            .await?;
+                            fs::remove_dir_all(&src_path)
+                                .await
+                                .map_err(|e| format!("删除源目录失败: {}", e))?;
+                        } else {
+                            copy_file_chunked(
+                                &src_path,
+                                &final_dest,
+                                &app,
+                                &mut progress,
+                                &mut last_emit,
+                                &mut cancel_rx,
+                            )
+                            .await?;
+                            fs::remove_file(&src_path)
+                                .await
+                                .map_err(|e| format!("删除源文件失败: {}", e))?;
+                            progress.files_done += 1;
+                        }
+                    } else {
+                        return Err(format!("移动 {} 失败: {}", src_path.display(), e));
+                    }
                 }
             }
         }
+        Ok(())
     }
+    .await;
 
     let _ = app.emit("file-op-progress", progress.clone());
+    let error_msg = run_result.as_ref().err().cloned();
+    let success = run_result.is_ok();
     let _ = app.emit(
         "file-op-complete",
         FileOpResult {
             op_id: op_id.clone(),
-            success: true,
+            success,
             files_processed: progress.files_done,
-            error: None,
+            error: error_msg,
         },
     );
 
+    strategy_registry.remove(&op_id).await;
     cancel_registry.remove(&op_id).await;
+    run_result?;
     Ok(ret_id)
 }
 
@@ -747,8 +825,13 @@ pub async fn resolve_conflict(
     op_id: String,
     choice: String,
     conflict_waiter: tauri::State<'_, ConflictWaiter>,
+    strategy_registry: tauri::State<'_, OpStrategyRegistry>,
 ) -> Result<(), String> {
-    conflict_waiter.resolve(&op_id, &choice).await;
+    let (immediate, persistent) = split_conflict_choice(&choice);
+    if let Some(strategy) = persistent {
+        strategy_registry.set(&op_id, strategy).await;
+    }
+    conflict_waiter.resolve(&op_id, immediate).await;
     Ok(())
 }
 

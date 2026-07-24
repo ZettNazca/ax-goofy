@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
 import type { PlaywrightTestConfig } from "@playwright/test";
 import { defineConfig } from "@playwright/test";
+
+const { port: devPort } = JSON.parse(
+    readFileSync(new URL("./config/desktop-dev-port.json", import.meta.url), "utf8"),
+) as { port: number };
+
+const E2E_BASE_URL = `http://localhost:${devPort}`;
 
 /**
  * Read environment variables from file.
@@ -33,23 +40,17 @@ const config: PlaywrightTestConfig = {
     reporter: "list",
     /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
     use: {
-        /* Maximum time each action such as `click()` can take. Defaults to 0 (no limit). */
         actionTimeout: 0,
-        /* Base URL to use in actions like `await page.goto('/')`. */
-        // baseURL: 'http://localhost:3000',
-
-        /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
+        baseURL: E2E_BASE_URL,
         trace: "on-first-retry",
     },
 
-    /* Folder for test artifacts such as screenshots, videos, traces, etc. */
-    // outputDir: 'test-results/',
-
-    /* Run your local dev server before starting the tests */
-    // webServer: {
-    //   command: 'npm run start',
-    //   port: 3000,
-    // },
+    webServer: {
+        command: "pnpm run dev",
+        url: E2E_BASE_URL,
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+    },
 };
 
 export default config;

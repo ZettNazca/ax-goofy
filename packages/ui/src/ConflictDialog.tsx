@@ -30,6 +30,7 @@ export interface ConflictDialogProps {
   onAutoRename: () => void;
   onOverwriteAll: () => void;
   onSkipAll: () => void;
+  onAutoRenameAll: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -158,6 +159,7 @@ const ConflictDialog: React.FC<ConflictDialogProps> = ({
   onAutoRename,
   onOverwriteAll,
   onSkipAll,
+  onAutoRenameAll,
 }) => {
   const summary = buildConflictSummary(
     sourceMtime,
@@ -294,6 +296,13 @@ const ConflictDialog: React.FC<ConflictDialogProps> = ({
               className={`${BTN_ROW_SMALL} border-zinc-300 text-zinc-800 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800`}
             >
               全部跳过
+            </button>
+            <button
+              type="button"
+              onClick={onAutoRenameAll}
+              className={`${BTN_ROW_SMALL} border-teal-500/40 text-teal-900 hover:bg-teal-500/12 dark:border-teal-500/35 dark:text-teal-100 dark:hover:bg-teal-500/15`}
+            >
+              全部自动重命名
             </button>
           </div>
         </div>
