@@ -12,7 +12,8 @@ node_modules
 dist
 dist-ssr
 
-# Tauri
+# Tauri / Rust (Cargo workspace + crate builds)
+target/
 **/src-tauri/target
 
 # Turborepo
