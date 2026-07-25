@@ -118,7 +118,16 @@ mod tests {
     fn normalize_open_path_resolves_directory() {
         let dir = tempdir().unwrap();
         let path = normalize_open_path(dir.path().to_str().unwrap(), Path::new("/"));
-        assert_eq!(path, Some(dir.path().canonicalize().unwrap().to_string_lossy().into_owned()));
+        assert_eq!(
+            path,
+            Some(
+                dir.path()
+                    .canonicalize()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            )
+        );
     }
 
     #[test]
@@ -129,7 +138,13 @@ mod tests {
         let path = normalize_open_path(file.to_str().unwrap(), Path::new("/"));
         assert_eq!(
             path,
-            Some(dir.path().canonicalize().unwrap().to_string_lossy().into_owned())
+            Some(
+                dir.path()
+                    .canonicalize()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            )
         );
     }
 }

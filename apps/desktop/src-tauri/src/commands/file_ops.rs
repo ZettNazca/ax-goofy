@@ -1,6 +1,6 @@
 use explorasa_core_ops::{
-    append_audit_entry, split_conflict_choice, AuditLogEntry, OpStrategyRegistry,
-    ResolvedTransfer, SymlinkCycleGuard, AUDIT_LOG_FILE_NAME,
+    append_audit_entry, split_conflict_choice, AuditLogEntry, OpStrategyRegistry, ResolvedTransfer,
+    SymlinkCycleGuard, AUDIT_LOG_FILE_NAME,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

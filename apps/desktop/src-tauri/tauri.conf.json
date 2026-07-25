@@ -43,6 +43,7 @@
     "bundle": {
         "active": true,
         "targets": "all",
+        "createUpdaterArtifacts": true,
         "icon": [
             "icons/32x32.png",
             "icons/128x128.png",
@@ -50,5 +51,13 @@
             "icons/icon.icns",
             "icons/icon.ico"
         ]
+    },
+    "plugins": {
+        "updater": {
+            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUzMDk2MzBBRTIzODU4RjQKUldUMFdEamlDbU1KVXdpakRCT3Z0aXlYWUVibkRZcHIrOFcyUi92a0JqOHVaSmZoQUJ5dDI1cVIK",
+            "endpoints": [
+                "https://github.com/systembugtj/explorasa-react/releases/latest/download/latest.json"
+            ]
+        }
     }
 }

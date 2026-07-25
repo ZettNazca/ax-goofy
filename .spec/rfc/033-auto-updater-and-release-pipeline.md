@@ -4,7 +4,7 @@
 | ------------ | ------------------------------------------------- |
 | **编号**     | RFC-033                                           |
 | **标题**     | Auto-Updater & GitHub Release Pipeline            |
-| **状态**     | Draft · ⏳ 待开始                                 |
+| **状态**     | Draft · 🔨 进行中                               |
 | **阶段**     | Phase 8 — Desktop Parity & System Integration     |
 | **作者**     | Explorasa Core Team                               |
 | **创建日期** | 2026-07-25                                        |

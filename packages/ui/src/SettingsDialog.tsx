@@ -64,6 +64,12 @@ export interface SettingsDialogProps {
   fileOpsAuditLogEnabled: boolean;
   onFileOpsAuditLogEnabledChange: (enabled: boolean) => void;
 
+  /** 应用版本与更新（RFC-033） */
+  appVersion: string;
+  onCheckForUpdates: () => void;
+  updaterCheckOnStartup: boolean;
+  onUpdaterCheckOnStartupChange: (enabled: boolean) => void;
+
   /** 主题相关 */
   activeThemeId: string;
   themes: SettingsTheme[];
@@ -633,6 +639,10 @@ const GeneralPanel: React.FC<{
   onBrowseCustomStartupPath: () => void;
   fileOpsAuditLogEnabled: boolean;
   onFileOpsAuditLogEnabledChange: (enabled: boolean) => void;
+  appVersion: string;
+  onCheckForUpdates: () => void;
+  updaterCheckOnStartup: boolean;
+  onUpdaterCheckOnStartupChange: (enabled: boolean) => void;
 }> = (props) => (
   <div className="space-y-6">
     <div className="space-y-4">
@@ -696,6 +706,38 @@ const GeneralPanel: React.FC<{
           </span>
           <span className="block text-xs text-gray-500 dark:text-gray-400">
             写入应用数据目录 audit/file-ops-audit.jsonl（复制/移动/删除）
+          </span>
+        </span>
+      </label>
+    </div>
+
+    <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
+      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+        应用更新
+      </label>
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        当前版本：{props.appVersion}
+      </p>
+      <button
+        type="button"
+        onClick={props.onCheckForUpdates}
+        className="px-3 py-2 text-sm rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200"
+      >
+        检查更新…
+      </button>
+      <label className="flex items-start gap-3 px-3 py-2 rounded hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={props.updaterCheckOnStartup}
+          onChange={(e) => props.onUpdaterCheckOnStartupChange(e.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          <span className="block text-sm text-gray-800 dark:text-gray-200">
+            启动时检查更新
+          </span>
+          <span className="block text-xs text-gray-500 dark:text-gray-400">
+            每天最多检查一次；发现新版本时仍会询问是否安装
           </span>
         </span>
       </label>
@@ -811,6 +853,10 @@ const SettingsDialog: React.FC<SettingsDialogProps> = (props) => {
                 onBrowseCustomStartupPath={props.onBrowseCustomStartupPath}
                 fileOpsAuditLogEnabled={props.fileOpsAuditLogEnabled}
                 onFileOpsAuditLogEnabledChange={props.onFileOpsAuditLogEnabledChange}
+                appVersion={props.appVersion}
+                onCheckForUpdates={props.onCheckForUpdates}
+                updaterCheckOnStartup={props.updaterCheckOnStartup}
+                onUpdaterCheckOnStartupChange={props.onUpdaterCheckOnStartupChange}
               />
             )}
             {activeTab === TAB_COLUMNS && (

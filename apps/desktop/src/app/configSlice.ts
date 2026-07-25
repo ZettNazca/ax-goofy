@@ -234,8 +234,20 @@ export interface FileOpsPreferences {
   auditLogEnabled: boolean;
 }
 
+/** 自动更新偏好（RFC-033） */
+export interface UpdaterPreferences {
+  /** 启动后静默检查更新（有新版时仍弹窗确认） */
+  checkOnStartup: boolean;
+  /** 上次检查时间戳（ms） */
+  lastCheckTimestamp?: number;
+}
+
 const DEFAULT_FILE_OPS_PREFERENCES: FileOpsPreferences = {
   auditLogEnabled: false,
+};
+
+const DEFAULT_UPDATER_PREFERENCES: UpdaterPreferences = {
+  checkOnStartup: false,
 };
 
 export const DEFAULT_STARTUP_PREFERENCES: StartupPreferences = {
@@ -276,6 +288,7 @@ export interface ConfigState {
   };
   startup: StartupPreferences;
   fileOps: FileOpsPreferences;
+  updater: UpdaterPreferences;
   isSettingsOpen: boolean;
   /** 标记是否有未保存的变更 */
   isDirty: boolean;
@@ -312,6 +325,7 @@ const initialState: ConfigState = {
   },
   startup: { ...DEFAULT_STARTUP_PREFERENCES },
   fileOps: { ...DEFAULT_FILE_OPS_PREFERENCES },
+  updater: { ...DEFAULT_UPDATER_PREFERENCES },
   isSettingsOpen: false,
   isDirty: false,
   isLoaded: false,
@@ -534,6 +548,15 @@ const configSlice = createSlice({
       state.fileOps.auditLogEnabled = action.payload;
       state.isDirty = true;
     },
+
+    setUpdaterCheckOnStartup(state, action: PayloadAction<boolean>) {
+      state.updater.checkOnStartup = action.payload;
+      state.isDirty = true;
+    },
+    setUpdaterLastCheckTimestamp(state, action: PayloadAction<number>) {
+      state.updater.lastCheckTimestamp = action.payload;
+      state.isDirty = true;
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(loadAppConfig.fulfilled, (state, action) => {
@@ -548,6 +571,7 @@ const configSlice = createSlice({
         if (loaded.sorting) Object.assign(state.sorting, loaded.sorting);
         if (loaded.startup) Object.assign(state.startup, loaded.startup);
         if (loaded.fileOps) Object.assign(state.fileOps, loaded.fileOps);
+        if (loaded.updater) Object.assign(state.updater, loaded.updater);
       }
       state.isLoaded = true;
       state.isDirty = false;
@@ -586,6 +610,8 @@ export const {
   setStartupMode,
   setCustomStartupPath,
   setFileOpsAuditLogEnabled,
+  setUpdaterCheckOnStartup,
+  setUpdaterLastCheckTimestamp,
 } = configSlice.actions;
 
 export default configSlice.reducer;

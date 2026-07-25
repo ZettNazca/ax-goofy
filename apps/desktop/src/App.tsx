@@ -109,7 +109,11 @@ import {
   setStartupMode,
   setCustomStartupPath,
   setFileOpsAuditLogEnabled,
+  setUpdaterCheckOnStartup,
+  setUpdaterLastCheckTimestamp,
 } from "./app/configSlice";
+import { APP_VERSION } from "./constants/release";
+import { checkForAppUpdates, shouldCheckOnStartup } from "./app/updater";
 import {
   compareDirectories,
   syncDirectories,
@@ -343,6 +347,24 @@ const App: React.FC = () => {
       })
       .catch(() => {});
   }, [configState.isLoaded, configState.startup, homeDir, dispatch]);
+
+  const updaterCheckedRef = useRef(false);
+
+  // RFC-033：配置加载后可选启动检查更新
+  useEffect(() => {
+    if (updaterCheckedRef.current) return;
+    if (!configState.isLoaded) return;
+
+    const { checkOnStartup, lastCheckTimestamp } = configState.updater;
+    if (!shouldCheckOnStartup(checkOnStartup, lastCheckTimestamp)) {
+      return;
+    }
+
+    updaterCheckedRef.current = true;
+    dispatch(setUpdaterLastCheckTimestamp(Date.now()));
+
+    void checkForAppUpdates({ silent: true });
+  }, [configState.isLoaded, configState.updater, dispatch]);
 
   // 监听搜索进度事件
   useEffect(() => {
@@ -893,6 +915,16 @@ const App: React.FC = () => {
         fileOpsAuditLogEnabled={configState.fileOps.auditLogEnabled}
         onFileOpsAuditLogEnabledChange={(enabled) =>
           dispatch(setFileOpsAuditLogEnabled(enabled))
+        }
+        appVersion={APP_VERSION}
+        onCheckForUpdates={() => {
+          void checkForAppUpdates().then(() => {
+            dispatch(setUpdaterLastCheckTimestamp(Date.now()));
+          });
+        }}
+        updaterCheckOnStartup={configState.updater.checkOnStartup}
+        onUpdaterCheckOnStartupChange={(enabled) =>
+          dispatch(setUpdaterCheckOnStartup(enabled))
         }
         activeThemeId={configState.theme.activeThemeId}
         themes={allThemes as SettingsTheme[]}

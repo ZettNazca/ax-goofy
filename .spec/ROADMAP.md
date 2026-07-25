@@ -44,7 +44,7 @@
 | Phase 8 | RFC-030 | Plugin & Lister Ecosystem | ⏸️ Deferred | 插件生态；无时间表，TC parity 不依赖 |
 | Phase 8 | RFC-031 | Single Instance Execution & Argument Forwarding | ✅ 完成 | 单实例 + 聚焦 + CLI 路径转发 |
 | Phase 6 | RFC-032 | Custom Title Bar & App Shell Layout | ✅ 完成 | `AppShell`/`CustomTitleBar`；见 layout skill |
-| Phase 8 | RFC-033 | Auto-Updater & GitHub Release Pipeline | ⏳ 待开始 | macOS/Linux 优先；CI 签名 + GitHub Releases |
+| Phase 8 | RFC-033 | Auto-Updater & GitHub Release Pipeline | 🔨 进行中 | macOS/Linux 优先；CI 签名 + GitHub Releases |
 
 ## TC Parity 缺口映射（RFC-016～030）
 

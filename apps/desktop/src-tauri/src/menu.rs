@@ -78,7 +78,9 @@ fn build_file_menu_items(app: &AppHandle<Wry>) -> Result<FileMenuItems, tauri::E
     })
 }
 
-fn build_file_menu_items_for_app_menu(app: &AppHandle<Wry>) -> Result<FileMenuItemsApp, tauri::Error> {
+fn build_file_menu_items_for_app_menu(
+    app: &AppHandle<Wry>,
+) -> Result<FileMenuItemsApp, tauri::Error> {
     Ok(FileMenuItemsApp {
         // 应用菜单内不重复绑定 Cmd 快捷键，避免与 File 子菜单冲突导致 File 不显示
         new_tab: MenuItemBuilder::with_id("new-tab-app", "新建标签页").build(app)?,
@@ -220,27 +222,25 @@ pub fn build_app_menu(app: &AppHandle<Wry>) -> Result<tauri::menu::Menu<Wry>, ta
 pub fn install_file_op_global_shortcuts(
     app: &AppHandle<Wry>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+    use tauri_plugin_global_shortcut::{
+        Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
+    };
 
     let register = |shortcut: Shortcut, action: &'static str| {
-        let result = app.global_shortcut().on_shortcut(shortcut, move |app, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                emit_menu_action_if_known(app, action);
-            }
-        });
+        let result = app
+            .global_shortcut()
+            .on_shortcut(shortcut, move |app, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    emit_menu_action_if_known(app, action);
+                }
+            });
         if let Err(err) = result {
             log::warn!("快捷键 {shortcut:?} → {action} 注册失败: {err}");
         }
     };
 
-    register(
-        Shortcut::new(None, Code::F7),
-        "create-dir",
-    );
-    register(
-        Shortcut::new(None, Code::F8),
-        "delete",
-    );
+    register(Shortcut::new(None, Code::F7), "create-dir");
+    register(Shortcut::new(None, Code::F8), "delete");
     register(
         Shortcut::new(Some(Modifiers::SHIFT), Code::F8),
         "delete-permanent",
@@ -249,14 +249,8 @@ pub fn install_file_op_global_shortcuts(
     // MacBook 默认「F 键作媒体键」：裸 F7 = Rewind，裸 F8 = Play/Pause
     #[cfg(target_os = "macos")]
     {
-        register(
-            Shortcut::new(None, Code::MediaRewind),
-            "create-dir",
-        );
-        register(
-            Shortcut::new(None, Code::MediaPlayPause),
-            "delete",
-        );
+        register(Shortcut::new(None, Code::MediaRewind), "create-dir");
+        register(Shortcut::new(None, Code::MediaPlayPause), "delete");
         register(
             Shortcut::new(Some(Modifiers::SHIFT), Code::MediaPlayPause),
             "delete-permanent",

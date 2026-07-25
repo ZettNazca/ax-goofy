@@ -14,24 +14,26 @@
 | RFC-015 | ✅ 完成 | 见 **§ RFC-015** |
 | RFC-031 | ✅ 完成 | 见 **§ RFC-031**；归档于 `.spec/rfc/completed/` |
 | RFC-032 | ✅ 完成 | 见 **§ RFC-032**；归档于 `.spec/rfc/completed/` |
-| RFC-033 | ⏳ 待开始 | 见 **§ RFC-033** |
+| RFC-033 | 🔨 进行中 | 见 **§ RFC-033** |
 
 ---
 
 ## RFC-033: Auto-Updater & GitHub Release Pipeline
 
-**状态**: ⏳ 待开始（与 `ROADMAP.md` 一致）  
-**规格**: `.spec/rfc/033-auto-updater-and-release-pipeline.md`
+**状态**: 🔨 进行中（与 `ROADMAP.md` 一致）  
+**规格**: `.spec/rfc/033-auto-updater-and-release-pipeline.md`  
+**发版说明**: `apps/desktop/docs/RELEASE.md`
 
 ### 检查清单
 
-- [ ] Ed25519 密钥对 + GitHub Secrets（`TAURI_SIGNING_*`）
-- [ ] `tauri.conf.json`：`createUpdaterArtifacts` + `plugins.updater`
-- [ ] `.github/workflows/release.yml`（tag `v*` → macOS + Linux 构建）
-- [ ] macOS 代码签名 + 公证
-- [ ] Linux AppImage 构建 + 上传
-- [ ] GitHub Release + `latest.json`（`tauri-action`）
-- [ ] `tauri-plugin-updater` + 设置页「检查更新」
+- [x] Ed25519 公钥入 `tauri.conf.json`；私钥文档化（`docs/RELEASE.md`）
+- [x] `tauri.conf.json`：`createUpdaterArtifacts` + `plugins.updater`
+- [x] `.github/workflows/release.yml`（tag `v*` → macOS aarch64/x64 + Linux）
+- [ ] macOS 代码签名 + 公证（需 GitHub Secrets 手测）
+- [ ] Linux AppImage CI 构建 + 上传（需首版 tag 手测）
+- [ ] GitHub Release + `latest.json`（`tauri-action` `includeUpdaterJson`）
+- [x] `tauri-plugin-updater` / `process` + 设置页「检查更新」
+- [x] Jest：`updater.test.ts`
 - [ ] macOS / Linux 端到端更新验收
 
 ---
