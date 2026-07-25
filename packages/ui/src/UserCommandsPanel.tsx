@@ -68,10 +68,10 @@ const UserCommandsPanel: React.FC<UserCommandsPanelProps> = ({
   return (
     <>
       <div
-        className="flex items-center gap-1 px-2 py-1 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs shrink-0"
+        className="surface-commandbar flex shrink-0 items-center gap-1 border-t px-2 py-1 text-xs"
         data-testid="user-commands-panel"
       >
-        <span className="text-gray-500 dark:text-gray-400 mr-1 shrink-0">
+        <span className="mr-1 shrink-0" style={{ color: "var(--color-text-secondary)" }}>
           用户命令
         </span>
         <div className="flex flex-wrap gap-1 flex-1 min-w-0">

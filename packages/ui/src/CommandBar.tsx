@@ -155,7 +155,7 @@ const CommandBar: React.FC<CommandBarProps> = ({
   if (!visible) return null;
 
   return (
-    <div className="flex flex-col border-t border-gray-300 dark:border-gray-600">
+    <div className="flex flex-col surface-commandbar">
       {/* 输出面板 */}
       <OutputPanel
         lines={outputLines}
@@ -165,16 +165,17 @@ const CommandBar: React.FC<CommandBarProps> = ({
       />
 
       {/* 命令输入栏 */}
-      <div className="flex items-center gap-1 px-2 py-1 bg-gray-100 dark:bg-gray-850 dark:bg-opacity-90">
+      <div className="flex items-center gap-1 px-2 py-1 surface-commandbar">
         {/* CWD 标签 */}
         <span
-          className="text-[11px] text-teal-700 dark:text-teal-400 font-mono shrink-0 max-w-[200px] truncate cursor-default select-none"
+          className="text-[11px] font-mono shrink-0 max-w-[200px] truncate cursor-default select-none"
+          style={{ color: "var(--color-accent)" }}
           title={cwd}
         >
           {shortenPath(cwd)}
         </span>
 
-        <span className="text-gray-400 dark:text-gray-500 text-xs select-none">
+        <span className="text-xs select-none" style={{ color: "var(--color-text-secondary)" }}>
           $
         </span>
 
@@ -193,7 +194,7 @@ const CommandBar: React.FC<CommandBarProps> = ({
           }}
           placeholder="输入命令..."
           disabled={isRunning}
-          className="flex-1 min-w-0 px-2 py-0.5 text-xs font-mono bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:border-teal-500 dark:focus:border-teal-400 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50"
+          className="surface-input flex-1 min-w-0 rounded px-2 py-0.5 text-xs font-mono disabled:opacity-50"
         />
 
         {/* 执行 / 终止 按钮 */}
@@ -209,7 +210,7 @@ const CommandBar: React.FC<CommandBarProps> = ({
           <button
             onClick={onExecute}
             disabled={!inputValue.trim()}
-            className="shrink-0 px-2 py-0.5 text-[11px] rounded bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="btn-accent shrink-0 rounded px-2 py-0.5 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-40"
             title="执行命令 (Enter)"
           >
             执行

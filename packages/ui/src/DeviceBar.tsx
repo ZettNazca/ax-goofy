@@ -84,7 +84,7 @@ export const DeviceBar: React.FC<DeviceBarProps> = ({
 
     const rootClass = embedded
         ? "flex flex-row gap-2 flex-1 min-w-0 px-2 items-center overflow-x-hidden h-8"
-        : "flex flex-row gap-2 px-4 py-1 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 items-center overflow-x-hidden";
+        : "surface-panel flex shrink-0 flex-row items-center gap-2 overflow-x-hidden border-b px-4 py-1";
 
     return (
         <div ref={containerRef} className={rootClass} data-testid="device-bar">

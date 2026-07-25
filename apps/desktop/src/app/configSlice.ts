@@ -192,27 +192,29 @@ export const LIGHT_THEME: Theme = {
     "--color-scrollbar": "#cbd5e1",
     "--color-toolbar-bg": "#f8fafc",
     "--color-statusbar-bg": "#e2e8f0",
+    "--color-titlebar-text": "#0f172a",
   },
 };
 
-/** 内置深色主题 CSS 变量 */
+/** 内置深色主题 — Solarized Dark */
 export const DARK_THEME: Theme = {
   id: "dark",
-  name: "深色",
+  name: "Solarized Dark",
   isBuiltIn: true,
   colors: {
-    "--color-bg-primary": "#0f172a",
-    "--color-bg-secondary": "#1e293b",
-    "--color-bg-panel": "#334155",
-    "--color-text-primary": "#f1f5f9",
-    "--color-text-secondary": "#94a3b8",
-    "--color-border": "#334155",
-    "--color-accent": "#2dd4bf",
-    "--color-accent-hover": "#5eead4",
-    "--color-selection": "#134e4a",
-    "--color-scrollbar": "#475569",
-    "--color-toolbar-bg": "#1e293b",
-    "--color-statusbar-bg": "#1e293b",
+    "--color-bg-primary": "#002b36",
+    "--color-bg-secondary": "#073642",
+    "--color-bg-panel": "#073642",
+    "--color-text-primary": "#839496",
+    "--color-text-secondary": "#657b83",
+    "--color-border": "#586e75",
+    "--color-accent": "#2aa198",
+    "--color-accent-hover": "#268bd2",
+    "--color-selection": "#073642",
+    "--color-scrollbar": "#586e75",
+    "--color-toolbar-bg": "#073642",
+    "--color-statusbar-bg": "#073642",
+    "--color-titlebar-text": "#93a1a1",
   },
 };
 

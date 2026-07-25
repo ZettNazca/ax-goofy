@@ -6,7 +6,11 @@ html,
 body,
 #root {
     height: 100%;
-    min-height: 100vh;
+    overflow: hidden;
+}
+
+html {
+    overscroll-behavior: none;
 }
 
 .resizer {
@@ -52,7 +56,7 @@ body,
 }
 
 body {
-    overflow: hidden;
+    margin: 0;
 }
 
 /* Tauri 自定义标题栏拖窗区域（与 data-tauri-drag-region 双保险） */
@@ -63,7 +67,8 @@ body {
 
 .custom-title-bar button,
 .custom-title-bar a,
-.custom-title-bar input {
+.custom-title-bar input,
+.titlebar-no-drag {
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
@@ -102,17 +107,17 @@ code {
     text-align: center;
 }
 
-/* Custom light scrollbar styles */
-::-webkit-scrollbar {
-    width: 8px;
-    background: #f4f4f4;
-}
-::-webkit-scrollbar-thumb {
-    background: #d1d5db;
-    border-radius: 4px;
-}
-
 * {
     scrollbar-width: thin;
-    scrollbar-color: #d1d5db #f4f4f4;
+    scrollbar-color: var(--color-scrollbar) var(--color-bg-secondary);
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    background: var(--color-bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--color-scrollbar);
+    border-radius: 4px;
 }

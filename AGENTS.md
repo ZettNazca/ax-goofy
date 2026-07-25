@@ -50,3 +50,5 @@
 ## 人工选用
 
 在 Cursor 中编辑 `docs/rfc/**` 或提及「按 RFC 开发」时，可手动启用规则 **explorasa-rfc-agent**，或 @ 引用 **`explorasa-rfc-management`** / **`explorasa-rfc-workflow`**（若界面支持）。
+
+**布局壳 / 标题栏 / 防回归**：`.cursor/skills/explorasa-layout-management/SKILL.md`（RFC-032）

@@ -23,7 +23,6 @@ import "./App.scss";
 import FilePane from "./components/FilePane";
 import CustomTitleBar from "./components/CustomTitleBar";
 import AppShell from "./components/AppShell";
-import { CUSTOM_TITLE_BAR_HEIGHT_PX } from "./components/titleBarConstants";
 import TransferQueuePanel from "./components/TransferQueuePanel";
 import {
   fetchDirectoryForTab,
@@ -634,15 +633,18 @@ const App: React.FC = () => {
       themeColors={activeTheme.colors}
       fontFamily={configState.appearance.fontFamily}
       fontSize={configState.appearance.fontSize}
-      onThemeToggle={() => {
-        const nextId =
-          configState.theme.activeThemeId === "dark" ? "light" : "dark";
-        dispatch(setActiveTheme(nextId));
-      }}
-      onOpenSettings={() => dispatch(setSettingsOpen(true))}
-      toolbarOffsetTop={CUSTOM_TITLE_BAR_HEIGHT_PX}
     >
-      <AppShell>
+      <AppShell
+        titleBar={{
+          isDark: configState.theme.activeThemeId === "dark",
+          onThemeToggle: () => {
+            const nextId =
+              configState.theme.activeThemeId === "dark" ? "light" : "dark";
+            dispatch(setActiveTheme(nextId));
+          },
+          onOpenSettings: () => dispatch(setSettingsOpen(true)),
+        }}
+      >
         {configState.layout.showToolbar && (
           <BookmarkBar
             visible={bookmarkState.showBar}
@@ -656,13 +658,11 @@ const App: React.FC = () => {
           />
         )}
 
-        <div className="flex-1 flex flex-col min-h-0 w-full overflow-hidden">
-          <div className="flex-1 min-h-0 w-full overflow-hidden">
-            <SplitterLayout primaryIndex={0} percentage>
+        <div className="relative flex-1 min-h-0 w-full overflow-hidden">
+          <SplitterLayout primaryIndex={0} percentage>
               <FilePane paneIndex={0} />
               <FilePane paneIndex={1} />
             </SplitterLayout>
-          </div>
         </div>
 
         {/* 用户命令条（RFC-023；与交互式 CommandBar 独立） */}
@@ -695,7 +695,10 @@ const App: React.FC = () => {
 
         {/* 底部状态栏（可通过布局配置隐藏） */}
         {configState.layout.showStatusBar && Object.keys(activeOps).length > 0 && (
-          <div className="h-6 px-3 flex items-center bg-teal-600 text-white text-xs">
+          <div
+            className="surface-statusbar flex h-6 items-center px-3 text-xs"
+            style={{ color: "var(--color-accent)" }}
+          >
             正在执行 {Object.keys(activeOps).length} 个操作...
           </div>
         )}

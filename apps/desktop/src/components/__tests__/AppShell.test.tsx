@@ -6,7 +6,13 @@ import AppShell from "../AppShell";
 describe("AppShell", () => {
   it("renders custom title bar above app content", () => {
     render(
-      <AppShell>
+      <AppShell
+        titleBar={{
+          isDark: true,
+          onThemeToggle: () => {},
+          onOpenSettings: () => {},
+        }}
+      >
         <div data-testid="pane-area">panes</div>
       </AppShell>
     );
@@ -15,6 +21,7 @@ describe("AppShell", () => {
     const paneArea = screen.getByTestId("pane-area");
 
     expect(titleBar).toBeInTheDocument();
+    expect(screen.getByTestId("title-bar-actions")).toBeInTheDocument();
     expect(titleBar.compareDocumentPosition(paneArea)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );

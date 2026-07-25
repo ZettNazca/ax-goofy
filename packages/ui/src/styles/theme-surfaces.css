@@ -1,0 +1,86 @@
+/**
+ * 主题表面类：组件须用 CSS 变量，禁止硬编码 Tailwind gray/teal 作为壳层背景。
+ * 变量由 ThemeSwitcher 从 configSlice 主题注入 documentElement。
+ */
+
+:root {
+    /* Solarized Dark 回退（与 DARK_THEME 一致；ThemeSwitcher 加载后会覆盖） */
+    --color-bg-primary: #002b36;
+    --color-bg-secondary: #073642;
+    --color-bg-panel: #073642;
+    --color-text-primary: #839496;
+    --color-text-secondary: #657b83;
+    --color-border: #586e75;
+    --color-accent: #2aa198;
+    --color-accent-hover: #268bd2;
+    --color-selection: #073642;
+    --color-scrollbar: #586e75;
+    --color-toolbar-bg: #073642;
+    --color-statusbar-bg: #073642;
+    --color-titlebar-text: #93a1a1;
+}
+
+.surface-app {
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-primary);
+}
+
+.surface-titlebar {
+    background-color: var(--color-toolbar-bg);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-titlebar-text, var(--color-text-primary));
+}
+
+.surface-statusbar {
+    background-color: var(--color-statusbar-bg);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+}
+
+.surface-commandbar {
+    background-color: var(--color-bg-secondary);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-primary);
+}
+
+.surface-panel {
+    background-color: var(--color-bg-panel);
+    border-color: var(--color-border);
+    color: var(--color-text-primary);
+}
+
+.surface-pane {
+    background-color: var(--color-bg-primary);
+}
+
+.surface-input {
+    background-color: var(--color-bg-primary);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-primary);
+}
+
+.surface-input::placeholder {
+    color: var(--color-text-secondary);
+}
+
+.surface-input:focus {
+    outline: none;
+    border-color: var(--color-accent);
+}
+
+.btn-accent {
+    background-color: var(--color-accent);
+    color: var(--color-bg-primary);
+}
+
+.btn-accent:hover {
+    background-color: var(--color-accent-hover);
+}
+
+.titlebar-action-btn {
+    color: var(--color-titlebar-text, var(--color-text-primary));
+}
+
+.titlebar-action-btn:hover {
+    background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}

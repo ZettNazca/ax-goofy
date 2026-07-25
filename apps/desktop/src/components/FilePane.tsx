@@ -563,7 +563,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
           onDeviceClick={handleDeviceClick}
         />
       )}
-      <div className="h-8 border-b border-gray-200 dark:border-gray-700 px-4 flex items-center flex-shrink-0 gap-2">
+      <div className="surface-panel flex h-8 shrink-0 items-center gap-2 border-b px-4">
         {isRemote && remoteSession && (
           <RemoteIndicator
             connected={remoteSession.connected}
@@ -619,8 +619,12 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
         <QuickSearchOverlay {...quickSearch} />
       </div>
 
-      {/* 底部状态栏 */}
-      <div className="flex items-center border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-300 px-4 py-0 h-auto leading-none">
+      {/* 底部状态栏（每窗格；受 layout.showStatusBar 控制） */}
+      {layoutConfig.showStatusBar && (
+        <div
+          data-testid="file-pane-status-bar"
+          className="flex h-7 shrink-0 items-center surface-statusbar px-4 py-1 text-xs leading-none"
+        >
         <span>{entries.length} items, 已选中 {selectedRowKeys.length} 项</span>
         {isInArchive && (
           <span className="ml-2 text-amber-500 dark:text-amber-400">
@@ -694,6 +698,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
           )}
         </span>
       </div>
+      )}
 
       {/* F7 新建文件夹 */}
       {showCreateDir && (

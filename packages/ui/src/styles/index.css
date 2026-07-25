@@ -1,3 +1,5 @@
+@import "./theme-surfaces.css";
+
 .splitter-layout {
     position: absolute;
     display: flex;
@@ -61,9 +63,6 @@
 }
 
 .layout-pane {
-    background-color: #fff;
+    background-color: var(--color-bg-primary);
     overflow: hidden;
-}
-.dark .layout-pane {
-    background-color: #1a202c;
 }
