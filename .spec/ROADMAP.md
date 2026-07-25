@@ -3,7 +3,7 @@
 > 简体中文 | [English](README.en.md)
 
 **冲刺台账**：详细勾选与日期见 [`TASK_TRACKING.md`](./TASK_TRACKING.md)。  
-**RFC 规格（进行中）**：`.spec/rfc/NNN-*.md`（当前 RFC-017～022、025～030）  
+**RFC 规格（进行中）**：`.spec/rfc/NNN-*.md`（当前 RFC-017～022、025～030、033）  
 **RFC 规格（已结案）**：`.spec/rfc/completed/NNN-*.md`（RFC-001～016、023、024、031、032）
 
 更新任一文件时，请 **同步 RFC 状态（✅ / 🔨 / ⏳）**，避免与下表漂移。
@@ -44,6 +44,7 @@
 | Phase 8 | RFC-030 | Plugin & Lister Ecosystem | ⏸️ Deferred | 插件生态；无时间表，TC parity 不依赖 |
 | Phase 8 | RFC-031 | Single Instance Execution & Argument Forwarding | ✅ 完成 | 单实例 + 聚焦 + CLI 路径转发 |
 | Phase 6 | RFC-032 | Custom Title Bar & App Shell Layout | ✅ 完成 | `AppShell`/`CustomTitleBar`；见 layout skill |
+| Phase 8 | RFC-033 | Auto-Updater & GitHub Release Pipeline | ⏳ 待开始 | macOS/Linux 优先；CI 签名 + GitHub Releases |
 
 ## TC Parity 缺口映射（RFC-016～030）
 
