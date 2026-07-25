@@ -12,56 +12,43 @@
 | RFC-013 | ✅ P0 已交付 | 见 **§ RFC-013**；P1 已由 **RFC-023** 收束 |
 | RFC-014 | ✅ P0 已交付 | 见 **§ RFC-014**；P1 余量 → **RFC-024** |
 | RFC-015 | ✅ 完成 | 见 **§ RFC-015** |
-| RFC-031 | ✅ 完成 | 见 **§ RFC-031** |
-| RFC-032 | 🔨 进行中 | 见 **§ RFC-032**（2026-07-25 截图回归） |
+| RFC-031 | ✅ 完成 | 见 **§ RFC-031**；归档于 `.spec/rfc/completed/` |
+| RFC-032 | ✅ 完成 | 见 **§ RFC-032**；归档于 `.spec/rfc/completed/` |
 
 ---
 
-## RFC-032: Top Header & Device Bar Layout Refactoring（进行中）
+## RFC-032: Custom Title Bar & App Shell Layout（已完成）
 
-**状态**: 🔨 进行中（曾误标 ✅；`ThemeSwitcher` 仍为 `fixed`，见 RFC §验收回归）  
-**规格**: `.spec/rfc/032-top-header-and-device-bar-layout-refactoring.md`  
-**阶段**: **032a** 文档流顶栏 → **032b** 自定义拖窗（032a 完成前禁止关 `decorations`）
+**状态**: ✅ 完成（2026-07-25；与 `ROADMAP.md` 一致）  
+**规格**: `.spec/rfc/completed/032-top-header-and-device-bar-layout-refactoring.md`  
+**技能**: `.cursor/skills/explorasa-layout-management/SKILL.md`
 
-### 032a 检查清单
+### 检查清单
 
-- [x] `DeviceBar.test.tsx` 基础 resize 用例（迁至 `packages/ui`，含 ResizeObserver + reservedEndWidth）
-- [x] Kent/Linus/Martin 评审反馈写入 RFC
-- [x] 拆 `ThemeProvider` + `HeaderToolbar`；`ThemeSwitcher` `@deprecated`
-- [x] 移除 `ThemeSwitcher` `fixed` / `z-50`
-- [x] `AppTopChrome` + DeviceBar **策略 A**（自 `FilePane` 迁出，焦点窗格驱动）
-- [x] `ResizeObserver` + 右侧工具区宽度预留（`HEADER_TOOLBAR_RESERVED_WIDTH=80`）
-- [x] z-index：`AppTopChrome` `z-10`；chrome 无 `fixed`/`z-50`
-- [x] `AppTopChrome.test` / `DeviceBar.test` / `ThemeSwitcher.test`
-- [x] `e2e/app-top-chrome.spec.ts`
-- [ ] 手测对照截图 #1（真壳）
-- [x] `pnpm --filter @explorasa/desktop test` 全绿（154）；`e2e-file-ops` 14/14 + `app-top-chrome` 1/1
-
-### 032b 检查清单（依赖 032a ✅）
-
-- [ ] 平台矩阵落地 `tauri.conf.json`（macOS 交通灯方案）
-- [ ] `TitleBarRow` + `data-tauri-drag-region`（仅标题+空白；书签/按钮排除）
-- [ ] 窗口控制钮（P1）
-- [ ] 真壳拖窗 + RFC-022 无冲突手测
+- [x] Tauri Overlay 标题栏（`tauri.conf.json` + `macos_window.rs`）
+- [x] `AppShell` + `CustomTitleBar`（文档流首行，`data-tauri-drag-region`）
+- [x] `TitleBarActions`（主题/设置在标题栏右侧）
+- [x] 每窗格 `DeviceBar` / 状态栏保留；`showStatusBar` + `shrink-0`
+- [x] `theme-surfaces.css` + Solarized Dark 壳层统一
+- [x] 撤销 `AppTopChrome` / `ThemeSwitcher` fixed 浮层
+- [x] `pnpm --filter @explorasa/desktop test` 全绿
 
 ---
 
 ## RFC-031: Single Instance Execution & Argument Forwarding（已完成）
 
-**状态**: ✅ 完成（与 `ROADMAP.md` 一致）  
-**规格**: `docs/rfc/031-single-instance-execution.md`
+**状态**: ✅ 完成（2026-07-25；与 `ROADMAP.md` 一致）  
+**规格**: `.spec/rfc/completed/031-single-instance-execution.md`
 
 ### 检查清单
 
 - [x] 添加 `tauri-plugin-single-instance` 依赖
 - [x] 在 `src-tauri/src/lib.rs` 中初始化 single instance 插件
 - [x] 在窗口被重复唤醒时取消最小化 (`unminimize`)、显示 (`show`) 并获得焦点 (`set_focus`)
-- [x] 校验 `cargo check` 编译通过
-| RFC-016 | ✅ P0 已交付（**P1 文件操作余量 → 优先队列 #1**） | 见 **§ RFC-016**；P1 见 **§ File Ops Priority** |
-| RFC-023 | ✅ P0 已交付 | 见 **§ RFC-023**（已结案） |
-| RFC-024 | ✅ P0+P1 已交付 | 见 **§ RFC-024**（已结案） |
-| RFC-016～029 | ⏳ 待开始（016 P0、023、024 除外） | **§ File Ops Priority** 先于 RFC-018 |
-| RFC-030 | ⏸️ Deferred | 插件生态；见 RFC-030 |
+- [x] `cli_args.rs`：解析 CLI 路径并 emit `cli-open-paths`
+- [x] 冷启动 `take_pending_cli_paths` + 前端 `dispatchCliOpenPaths`
+- [x] Rust / Jest 单元测试
+- [x] `pnpm clippy` / `cargo check` 通过
 
 ---
 

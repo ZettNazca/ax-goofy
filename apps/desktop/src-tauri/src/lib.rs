@@ -1,6 +1,9 @@
+mod cli_args;
 mod commands;
 mod macos_window;
 mod menu;
+
+use cli_args::{handle_second_instance, parse_cli_paths, take_pending_cli_paths, PendingCliPaths};
 
 use commands::archive_commands::{compress_files, extract_archive, list_archive};
 use commands::bookmark_commands::{
@@ -29,18 +32,16 @@ use commands::viewer_commands::{
 };
 use explorasa_core_ops::OpStrategyRegistry;
 use menu::{build_app_menu, emit_menu_action_if_known, install_file_op_global_shortcuts};
+use std::path::Path;
+use std::sync::Mutex;
 
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            handle_second_instance(app, args, cwd);
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_shell::init())
@@ -68,6 +69,15 @@ pub fn run() {
 
             macos_window::configure_main_window_title_bar(app);
 
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let startup_paths =
+                parse_cli_paths(&std::env::args().collect::<Vec<_>>(), Path::new(&cwd));
+            if let Some(state) = app.try_state::<PendingCliPaths>() {
+                if let Ok(mut pending) = state.0.lock() {
+                    *pending = startup_paths;
+                }
+            }
+
             Ok(())
         })
         .manage(CancelRegistry::new())
@@ -77,6 +87,7 @@ pub fn run() {
         .manage(ProcessTable::new())
         .manage(RenameUndoStore::new())
         .manage(RemoteSessionStore::new())
+        .manage(PendingCliPaths(Mutex::new(Vec::new())))
         .invoke_handler(tauri::generate_handler![
             list_dir,
             list_drives,
@@ -122,6 +133,7 @@ pub fn run() {
             list_remote_dir,
             remote_upload,
             remote_download,
+            take_pending_cli_paths,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

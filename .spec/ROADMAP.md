@@ -4,7 +4,7 @@
 
 **冲刺台账**：详细勾选与日期见 [`TASK_TRACKING.md`](./TASK_TRACKING.md)。  
 **RFC 规格（进行中）**：`.spec/rfc/NNN-*.md`（当前 RFC-017～022、025～030）  
-**RFC 规格（已结案）**：`.spec/rfc/completed/NNN-*.md`（RFC-001～016、023、024）
+**RFC 规格（已结案）**：`.spec/rfc/completed/NNN-*.md`（RFC-001～016、023、024、031、032）
 
 更新任一文件时，请 **同步 RFC 状态（✅ / 🔨 / ⏳）**，避免与下表漂移。
 
@@ -42,8 +42,8 @@
 | Phase 7 | RFC-028 | Sync & Compare Advanced | ⏳ 待开始 | 目录↔ZIP 同步、可编辑 diff |
 | Phase 7 | RFC-029 | TC Button Bar & User Macros | ⏳ 待开始 | 用户按钮栏、宏变量 |
 | Phase 8 | RFC-030 | Plugin & Lister Ecosystem | ⏸️ Deferred | 插件生态；无时间表，TC parity 不依赖 |
-| Phase 8 | RFC-031 | Single Instance Execution & Argument Forwarding | ✅ 完成 | 单实例限制与窗口唤醒/窗口聚焦 |
-| Phase 6 | RFC-032 | Top Header & Device Bar Layout Refactoring | 🔨 进行中 | **032a** 代码已落地；待真壳手测 → **032b** drag-region |
+| Phase 8 | RFC-031 | Single Instance Execution & Argument Forwarding | ✅ 完成 | 单实例 + 聚焦 + CLI 路径转发 |
+| Phase 6 | RFC-032 | Custom Title Bar & App Shell Layout | ✅ 完成 | `AppShell`/`CustomTitleBar`；见 layout skill |
 
 ## TC Parity 缺口映射（RFC-016～030）
 

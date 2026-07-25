@@ -21,9 +21,11 @@ import type { ConnectDialogConfig, SearchDialogOptions, DirCompareOptions, Setti
 import "@explorasa/ui/styles";
 import "./App.scss";
 import FilePane from "./components/FilePane";
-import CustomTitleBar from "./components/CustomTitleBar";
 import AppShell from "./components/AppShell";
 import TransferQueuePanel from "./components/TransferQueuePanel";
+import { dispatchCliOpenPaths } from "./app/cliOpenPaths";
+import { onCliOpenPaths, takePendingCliPaths } from "./api/cli-bridge";
+import { useTauriListen } from "./hooks/useTauriListen";
 import {
   fetchDirectoryForTab,
   selectActiveTabPath,
@@ -246,6 +248,15 @@ const App: React.FC = () => {
     [dispatch, focusedPaneIndex, handleOpenFolder, handleSaveAs]
   );
 
+  const handleCliOpenPaths = useCallback(
+    (paths: string[]) => {
+      dispatchCliOpenPaths(paths, dispatch, focusedPaneIndex);
+    },
+    [dispatch, focusedPaneIndex]
+  );
+
+  useTauriListen(onCliOpenPaths, handleCliOpenPaths);
+
   // 远程连接状态
   const remoteState = useAppSelector((state) => state.remote);
 
@@ -323,6 +334,14 @@ const App: React.FC = () => {
 
     dispatch(fetchDirectoryForTab({ paneIndex: 0, path: left }));
     dispatch(fetchDirectoryForTab({ paneIndex: 1, path: right }));
+
+    void takePendingCliPaths()
+      .then((paths) => {
+        if (paths.length === 0) return;
+        const pane = store.getState().tabs.focusedPaneIndex as 0 | 1;
+        dispatchCliOpenPaths(paths, dispatch, pane);
+      })
+      .catch(() => {});
   }, [configState.isLoaded, configState.startup, homeDir, dispatch]);
 
   // 监听搜索进度事件
