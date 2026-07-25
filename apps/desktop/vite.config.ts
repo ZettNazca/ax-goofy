@@ -2,12 +2,13 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import desktopDevPort from "./config/desktop-dev-port.json";
-
-/** 与 `site` 默认 5173 错开；与 `tauri.conf.json` 的 `devUrl` 一致（见 `config/desktop-dev-port.json`） */
-const DEV_PORT = desktopDevPort.port;
+import desktopE2ePort from "./config/desktop-e2e-port.json";
 
 const host = process.env.TAURI_DEV_HOST;
 const e2eMock = process.env.VITE_E2E_MOCK === "true";
+
+/** Tauri / 日常 dev → 1422；Playwright E2E mock → 4176（见 ws/prj/port.md） */
+const DEV_PORT = e2eMock ? desktopE2ePort.port : desktopDevPort.port;
 
 // https://vitejs.dev/config/
 export default defineConfig({

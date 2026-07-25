@@ -2,7 +2,7 @@ import React, { useEffect, useCallback, useRef, useMemo, useState } from "react"
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import {
   SplitterLayout,
-  ThemeSwitcher,
+  ThemeProvider,
   ProgressDialog,
   ConflictDialog,
   SearchDialog,
@@ -21,6 +21,7 @@ import type { ConnectDialogConfig, SearchDialogOptions, DirCompareOptions, Setti
 import "@explorasa/ui/styles";
 import "./App.scss";
 import FilePane from "./components/FilePane";
+import AppTopChrome from "./components/AppTopChrome";
 import TransferQueuePanel from "./components/TransferQueuePanel";
 import {
   fetchDirectoryForTab,
@@ -34,8 +35,13 @@ import {
   onSearchProgress,
 } from "./api/search-bridge";
 import { useFileOps } from "./hooks/useFileOps";
+import {
+  FILE_PANE_DROP_COMMIT_EVENT,
+  applyFilePaneDropCommit,
+} from "./app/filePaneDropBridge";
 import { useCommandBar } from "./hooks/useCommandBar";
 import { useUserCommands } from "./hooks/useUserCommands";
+import { useDeviceList } from "./hooks/useDeviceList";
 import { useTabPersistence } from "./hooks/useTabPersistence";
 import {
   setSearchDialogOpen,
@@ -155,6 +161,8 @@ const App: React.FC = () => {
     conflict,
     pendingQueue,
     cancelPendingQueued,
+    doCopy,
+    doMove,
     doCancel,
     doResolveConflict,
     performFileOpUndo,
@@ -164,8 +172,19 @@ const App: React.FC = () => {
   const cmdBar = useCommandBar();
   const userCmds = useUserCommands();
 
-  // 标签持久化
   useTabPersistence();
+
+  useEffect(() => {
+    const onDropCommit = (event: Event) => {
+      applyFilePaneDropCommit(
+        (event as CustomEvent).detail,
+        { doCopy, doMove },
+      );
+    };
+    window.addEventListener(FILE_PANE_DROP_COMMIT_EVENT, onDropCommit);
+    return () =>
+      window.removeEventListener(FILE_PANE_DROP_COMMIT_EVENT, onDropCommit);
+  }, [doCopy, doMove]);
 
   // 书签状态
   const bookmarkState = useAppSelector((state) => state.bookmarks);
@@ -238,6 +257,18 @@ const App: React.FC = () => {
 
   const pane0FallbackPath = effectiveDir(pane0Path, homeDir);
   const pane1FallbackPath = effectiveDir(pane1Path, homeDir);
+  const focusedPanePath =
+    focusedPaneIndex === 0 ? pane0FallbackPath : pane1FallbackPath;
+  const devices = useDeviceList();
+
+  const handleFocusedDeviceClick = useCallback(
+    (mountPath: string) => {
+      dispatch(
+        fetchDirectoryForTab({ paneIndex: focusedPaneIndex, path: mountPath })
+      );
+    },
+    [dispatch, focusedPaneIndex]
+  );
 
   const handleBrowseCustomStartupPath = useCallback(async () => {
     const selected = await openDirectoryDialog({

@@ -37,6 +37,13 @@ interface ResizableTableProps<T extends object> {
     isFocused?: boolean;
     /** 行点击回调（用于点击移动光标） */
     onRowClick?: (index: number) => void;
+    /** 窗格间 HTML5 拖放 */
+    rowDraggable?: boolean;
+    onRowDragStart?: (index: number, event: React.DragEvent) => void;
+    onRowDragEnd?: () => void;
+    onDragEnter?: (event: React.DragEvent) => void;
+    onDragOver?: (event: React.DragEvent) => void;
+    onDrop?: (event: React.DragEvent) => void;
 }
 
 function getRowKey<T extends object>(row: T, idx: number): React.Key {
@@ -52,6 +59,12 @@ export function ResizableTable<T extends object>({
     cursorIndex,
     isFocused,
     onRowClick,
+    rowDraggable = false,
+    onRowDragStart,
+    onRowDragEnd,
+    onDragEnter,
+    onDragOver,
+    onDrop,
 }: ResizableTableProps<T>) {
     const [lastSelected, setLastSelected] = useState<number | null>(null);
     // 选中项 state 由父组件控制
@@ -246,6 +259,9 @@ export function ResizableTable<T extends object>({
             <div
                 ref={bodyRef}
                 className="w-full flex-1 min-h-0 overflow-y-auto overflow-x-auto"
+                onDragEnter={onDragEnter}
+                onDragOver={onDragOver}
+                onDrop={onDrop}
             >
                 <div
                     className="w-full border-x border-b rounded-b bg-white dark:bg-gray-900"
@@ -276,12 +292,18 @@ export function ResizableTable<T extends object>({
                                 rowCls +=
                                     "hover:bg-gray-50 dark:hover:bg-gray-800";
                             }
+                            if (rowDraggable) {
+                                rowCls += " select-none";
+                            }
 
                             return (
                             <div
                                 key={row.id}
                                 data-row-index={idx}
                                 className={rowCls}
+                                draggable={rowDraggable}
+                                onDragStart={(e) => onRowDragStart?.(idx, e)}
+                                onDragEnd={onRowDragEnd}
                                 onClick={() => onRowClick?.(idx)}
                             >
                                 {/* 多选列 */}

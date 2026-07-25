@@ -12,6 +12,51 @@
 | RFC-013 | ✅ P0 已交付 | 见 **§ RFC-013**；P1 已由 **RFC-023** 收束 |
 | RFC-014 | ✅ P0 已交付 | 见 **§ RFC-014**；P1 余量 → **RFC-024** |
 | RFC-015 | ✅ 完成 | 见 **§ RFC-015** |
+| RFC-031 | ✅ 完成 | 见 **§ RFC-031** |
+| RFC-032 | 🔨 进行中 | 见 **§ RFC-032**（2026-07-25 截图回归） |
+
+---
+
+## RFC-032: Top Header & Device Bar Layout Refactoring（进行中）
+
+**状态**: 🔨 进行中（曾误标 ✅；`ThemeSwitcher` 仍为 `fixed`，见 RFC §验收回归）  
+**规格**: `.spec/rfc/032-top-header-and-device-bar-layout-refactoring.md`  
+**阶段**: **032a** 文档流顶栏 → **032b** 自定义拖窗（032a 完成前禁止关 `decorations`）
+
+### 032a 检查清单
+
+- [x] `DeviceBar.test.tsx` 基础 resize 用例
+- [x] Kent/Linus/Martin 评审反馈写入 RFC
+- [ ] 拆 `ThemeProvider` + `HeaderToolbar`；`ThemeSwitcher` `@deprecated`
+- [ ] 移除 `ThemeSwitcher` `fixed` / `z-50`
+- [ ] `AppTopChrome` + DeviceBar **策略 A**（自 `FilePane` 迁出，焦点窗格驱动）
+- [ ] `ResizeObserver` + 右侧工具区宽度预留
+- [ ] z-index 契约；修复 CommandBar「执行」叠层透出
+- [ ] `AppTopChrome.test` / 扩展 `DeviceBar.test` / `ThemeSwitcher.test` 无 `fixed`
+- [ ] `e2e/app-top-chrome.spec.ts`
+- [ ] 手测对照截图 #1
+- [ ] `pnpm --filter @explorasa/desktop test` 全绿
+
+### 032b 检查清单（依赖 032a ✅）
+
+- [ ] 平台矩阵落地 `tauri.conf.json`（macOS 交通灯方案）
+- [ ] `TitleBarRow` + `data-tauri-drag-region`（仅标题+空白；书签/按钮排除）
+- [ ] 窗口控制钮（P1）
+- [ ] 真壳拖窗 + RFC-022 无冲突手测
+
+---
+
+## RFC-031: Single Instance Execution & Argument Forwarding（已完成）
+
+**状态**: ✅ 完成（与 `ROADMAP.md` 一致）  
+**规格**: `docs/rfc/031-single-instance-execution.md`
+
+### 检查清单
+
+- [x] 添加 `tauri-plugin-single-instance` 依赖
+- [x] 在 `src-tauri/src/lib.rs` 中初始化 single instance 插件
+- [x] 在窗口被重复唤醒时取消最小化 (`unminimize`)、显示 (`show`) 并获得焦点 (`set_focus`)
+- [x] 校验 `cargo check` 编译通过
 | RFC-016 | ✅ P0 已交付（**P1 文件操作余量 → 优先队列 #1**） | 见 **§ RFC-016**；P1 见 **§ File Ops Priority** |
 | RFC-023 | ✅ P0 已交付 | 见 **§ RFC-023**（已结案） |
 | RFC-024 | ✅ P0+P1 已交付 | 见 **§ RFC-024**（已结案） |
@@ -46,7 +91,7 @@
 | RFC-018 | Quick View & Viewer Parity | Phase 6 |
 | RFC-019 | Archive Format Parity | Phase 6 |
 | RFC-020 | Command Line Parity | Phase 6 |
-| RFC-022 | Customization & Tab Parity | Phase 6 |
+| RFC-022 | Customization & Tab Parity | Phase 6 | 🔨 P2 窗格拖放 |
 | RFC-023 | Extended Parity P1 Closure | Phase 6 | ✅ P0 已交付 |
 | RFC-024 | Native Dialogs & Startup Preferences | Phase 6 | ✅ P0+P1 已交付 |
 | RFC-021 | FTP/SFTP Advanced | Phase 7 |
@@ -71,7 +116,7 @@
 | 2 | RFC-019 | 归档格式扩展 | ⏳ **(CURRENT)** |
 | 3 | RFC-027 | P0 属性 + 目录大小 | ⏳ |
 | 4 | RFC-017 | P0 重复文件查找 | ⏳ |
-| 5 | RFC-022 | P2 拖放复制/移动 | ⏳ |
+| 5 | RFC-022 | P2 拖放复制/移动 | 🔨 **窗格间已落地** |
 | 6 | RFC-028 | 目录↔ZIP 同步 | ⏳ |
 
 **无 RFC 编号缺口**: 文件列表右键菜单（复制/剪切/删除/重命名）— 建议在 RFC-016 P1 后、RFC-019 前或并入 RFC-022 前的小冲刺。
@@ -82,6 +127,32 @@
 - [x] 撤销栈路径与冲突 `autorename` 实际落盘路径对齐（`FileOpResult.transfers`）
 - [x] Rust 单测 + Jest 撤销路径对齐测试
 - [ ] 可选：文件列表右键菜单（若本冲刺纳入）
+
+---
+
+## RFC-022: Customization & Tab Parity（P2 进行中）
+
+**状态**: 🔨 **P2 窗格间拖放已落地**（2026-07-25）；P0/P1 ⏳  
+**规格**: `.spec/rfc/022-customization-and-tab-parity.md`（含 **§ P2 窗格间拖放**、不变量、回归测试）
+
+### P2 窗格间拖放检查清单
+
+- [x] HTML5 `draggable` 文件行（`ResizableTable`）
+- [x] `filePaneDragDrop`：MIME + 内存 `activeDragPayload`（WebView `getData` 回退）
+- [x] `commitFilePaneDrop` → `applyFilePaneDropCommit` → `doCopy`/`doMove`（默认复制，Shift=移动）
+- [x] 窗格 `onDrop` + 全局 capture 双路径提交
+- [x] WebKit `dragend` 先于 `drop`：延迟 session 清理 + `dropHandled` 生命周期
+- [x] 对侧悬停 ring（`explorasa:file-pane-drag-hover`）
+- [x] Jest：`filePaneDropRegression` + `filePaneDropBridge` + `useFilePaneDragDrop` + `filePanePointerDrag.integration`
+- [x] `dragDropEnabled: false`（`tauri.conf.json`）
+- [x] 手测：重复拖放触发冲突框（与 F5 一致）
+- [ ] 标签间拖放（`TabBar` drop target）
+- [ ] Tauri 真壳拖放 E2E（自动化）
+
+### 任务进度
+
+* 2026-07-24 — P2 窗格间拖放前端首版；WebKit session / `stopPropagation` 修复。
+* 2026-07-25 — **根因修复**：`tauri.conf.json` `dragDropEnabled: false`；`applyFilePaneDropCommit` 统一 App/测试契约；RFC 合并 P2 单节 + 不变量；`filePaneDropRegression` 回归套件。
 
 ---
 

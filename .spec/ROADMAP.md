@@ -32,7 +32,7 @@
 | Phase 6 | RFC-018 | Quick View & Viewer Parity | ⏳ 待开始 | Ctrl+Q、增强预览、MD/PDF/媒体 |
 | Phase 6 | RFC-019 | Archive Format Parity | ⏳ 待开始 | 7Z/RAR、TAR.BZ2/XZ、归档互拷/追加 |
 | Phase 6 | RFC-020 | Command Line Parity | ⏳ 待开始 | Tab 补全、外开终端、历史持久化 |
-| Phase 6 | RFC-022 | Customization & Tab Parity | ⏳ 待开始 | 缩略图网格、Git 列、标签拖拽/颜色 |
+| Phase 6 | RFC-022 | Customization & Tab Parity | 🔨 进行中 | **P2 窗格间拖放已落地**；P0/P1 缩略图/Git/标签排序待开始 |
 | Phase 6 | RFC-023 | Extended Parity P1 Closure | ✅ P0 已交付 | Tauri E2E 脚本、用户命令条、删除撤销 |
 | Phase 6 | RFC-024 | Native Dialogs & Startup Preferences | ✅ P0+P1 已交付 | 原生选目录、可配置启动目录 |
 | Phase 7 | RFC-021 | FTP/SFTP Advanced | ⏳ 待开始 | FTPS、FXP、断点续传、代理、连接管理 |
@@ -42,6 +42,8 @@
 | Phase 7 | RFC-028 | Sync & Compare Advanced | ⏳ 待开始 | 目录↔ZIP 同步、可编辑 diff |
 | Phase 7 | RFC-029 | TC Button Bar & User Macros | ⏳ 待开始 | 用户按钮栏、宏变量 |
 | Phase 8 | RFC-030 | Plugin & Lister Ecosystem | ⏸️ Deferred | 插件生态；无时间表，TC parity 不依赖 |
+| Phase 8 | RFC-031 | Single Instance Execution & Argument Forwarding | ✅ 完成 | 单实例限制与窗口唤醒/窗口聚焦 |
+| Phase 6 | RFC-032 | Top Header & Device Bar Layout Refactoring | 🔨 进行中 | **032a** 文档流顶栏（去 `fixed`、DeviceBar 策略 A）→ **032b** drag-region 拖窗；`ThemeSwitcher` 仍 `fixed` |
 
 ## TC Parity 缺口映射（RFC-016～030）
 
@@ -99,7 +101,7 @@
 | 2 | **RFC-019** | 7Z/RAR 只读、TAR.BZ2/XZ、归档互拷/追加 | ⏳ **下一项** |
 | 3 | **RFC-027 P0** | 文件属性、递归目录大小（从 Phase 7 提前） | ⏳ |
 | 4 | **RFC-017 P0** | 重复文件查找 → 批量删除工作流 | ⏳ |
-| 5 | **RFC-022 P2** | 窗格/标签间拖放复制·移动 | ⏳ |
+| 5 | **RFC-022 P2** | 窗格/标签间拖放复制·移动 | 🔨 **窗格间已落地**；标签间 ⏳ |
 | 6 | **RFC-028** | 目录↔ZIP 同步、空目录同步（依赖 RFC-019） | ⏳ |
 
 **已知缺口（无独立 RFC，并入上表或 RFC-022）**
@@ -107,7 +109,7 @@
 | 缺口 | 说明 | 建议归属 |
 |------|------|----------|
 | 文件列表右键菜单 | F5/F6/F8/重命名等待实现于 UI；RFC-004/011 假定已有 | RFC-022 或 **RFC-016 P1 后** 小冲刺 |
-| 窗格间拖放 | 仅 RFC-022 P2 立项 | RFC-022 P2 |
+| 窗格间拖放 | RFC-022 P2 窗格路径已落地；标签间仍 ⏳ | RFC-022 P2 |
 
 **Foundation（已完成）**
 

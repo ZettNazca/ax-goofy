@@ -100,7 +100,7 @@ async function cmdE2eSmoke() {
 async function cmdE2eFileOps() {
     await run(
         "pnpm",
-        ["exec", "playwright", "test", "e2e/file-ops-keyboard.spec.ts", "e2e/file-pane-menu-command.spec.ts", "e2e/file-pane-toolbar.spec.ts", "e2e/menu-actions.spec.ts"],
+        ["exec", "playwright", "test", "e2e/file-ops-keyboard.spec.ts", "e2e/file-pane-menu-command.spec.ts", "e2e/file-pane-toolbar.spec.ts", "e2e/menu-actions.spec.ts", "e2e/file-pane-drop-commit.spec.ts", "e2e/file-pane-drag-drop.spec.ts"],
         DESKTOP_ROOT,
         { E2E_TEST: "1", CI: "1" },
     );

@@ -1,5 +1,36 @@
 import type { FileEntry } from "../api/tauri-bridge";
 
+export type E2eInvokeRecord = {
+  cmd: string;
+  args?: Record<string, unknown>;
+};
+
+declare global {
+  interface Window {
+    __E2E_INVOKE_LOG__?: E2eInvokeRecord[];
+  }
+}
+
+/** Playwright 断言用：清空 invoke 记录 */
+export function clearE2eInvokeLog(): void {
+  if (typeof window !== "undefined") {
+    window.__E2E_INVOKE_LOG__ = [];
+  }
+}
+
+/** Playwright 断言用：读取 invoke 记录 */
+export function getE2eInvokeLog(): E2eInvokeRecord[] {
+  if (typeof window === "undefined") return [];
+  return window.__E2E_INVOKE_LOG__ ?? [];
+}
+
+function recordE2eInvoke(cmd: string, args?: Record<string, unknown>): void {
+  if (typeof window === "undefined") return;
+  const log = window.__E2E_INVOKE_LOG__ ?? [];
+  log.push({ cmd, args });
+  window.__E2E_INVOKE_LOG__ = log;
+}
+
 /** E2E 固定目录列表 */
 export const E2E_MOCK_ENTRIES: FileEntry[] = [
   { name: "readme.txt", isDirectory: false, size: 128, mtime: 1_700_000_000_000 },
@@ -18,8 +49,9 @@ const EMPTY_BOOKMARKS = {
  */
 export async function e2eInvoke<T>(
   cmd: string,
-  _args?: Record<string, unknown>
+  args?: Record<string, unknown>
 ): Promise<T> {
+  recordE2eInvoke(cmd, args);
   switch (cmd) {
     case "list_dir":
       return E2E_MOCK_ENTRIES as T;

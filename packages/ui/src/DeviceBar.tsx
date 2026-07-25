@@ -1,6 +1,7 @@
-import React, { useRef, useLayoutEffect, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { DesktopIcon, DiscIcon } from "@radix-ui/react-icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { computeDeviceBarMaxVisible } from "./deviceBarLayout";
 
 export interface DeviceInfo {
     device: string;
@@ -15,58 +16,49 @@ interface DeviceBarProps {
     devices: DeviceInfo[];
     currentPath: string;
     onDeviceClick: (mountPath: string) => void;
+    /** 右侧工具区预留宽度（RFC-032 HeaderToolbar） */
+    reservedEndWidth?: number;
+    /** 嵌入 AppTopChrome 时去掉独立边框/背景 */
+    embedded?: boolean;
 }
-
-// 设备栏按钮宽度（含间距）估算
-const BUTTON_WIDTH = 120;
-const MORE_BUTTON_WIDTH = 40;
 
 export const DeviceBar: React.FC<DeviceBarProps> = ({
     devices,
     currentPath,
     onDeviceClick,
+    reservedEndWidth = 0,
+    embedded = false,
 }) => {
     const containerRef = useRef<HTMLDivElement>(null);
-    const [maxVisible, setMaxVisible] = useState<number>(devices.length);
-
-    // 计算可见设备数
-    useLayoutEffect(() => {
-        if (containerRef.current) {
-            const width = containerRef.current.offsetWidth;
-            const max = Math.max(
-                1,
-                Math.floor((width - MORE_BUTTON_WIDTH) / BUTTON_WIDTH)
-            );
-            setMaxVisible(max);
-        }
-    }, [devices.length]);
-
-    // 新增：监听 window resize，动态更新 maxVisible
-    useEffect(() => {
-        function handleResize() {
-            if (containerRef.current) {
-                const width = containerRef.current.offsetWidth;
-                const max = Math.max(
-                    1,
-                    Math.floor((width - MORE_BUTTON_WIDTH) / BUTTON_WIDTH)
-                );
-                setMaxVisible(max);
-            }
-        }
-        window.addEventListener("resize", handleResize);
-        return () => window.removeEventListener("resize", handleResize);
-    }, [devices.length]);
-
-    // 展平所有挂载点
     const allMounts = devices.flatMap((dev) =>
         dev.mountpoints.map((mp) => ({
             ...dev,
             mountPath: mp.path,
         }))
     );
-    // 当前路径高亮
+    const [maxVisible, setMaxVisible] = useState<number>(allMounts.length);
+
+    useEffect(() => {
+        const el = containerRef.current;
+        if (!el) return;
+
+        const update = () => {
+            setMaxVisible(
+                computeDeviceBarMaxVisible(
+                    el.offsetWidth,
+                    allMounts.length,
+                    reservedEndWidth
+                )
+            );
+        };
+
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [allMounts.length, reservedEndWidth]);
+
     const isActive = (path: string) => currentPath.startsWith(path);
-    // 主行可见设备，溢出部分进 menu
     const visible = allMounts.slice(0, maxVisible);
     const overflow = allMounts.slice(maxVisible);
 
@@ -76,7 +68,7 @@ export const DeviceBar: React.FC<DeviceBarProps> = ({
             <button
                 key={dev.mountPath}
                 className={
-                    "flex items-center gap-1 px-2 h-8 rounded text-xs font-medium transition-colors max-w-[110px] truncate justify-center items-center " +
+                    "flex items-center gap-1 px-2 h-8 rounded text-xs font-medium transition-colors max-w-[110px] truncate justify-center " +
                     (isActive(dev.mountPath)
                         ? "bg-blue-600 text-white shadow"
                         : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-blue-100 dark:hover:bg-blue-900")
@@ -90,17 +82,20 @@ export const DeviceBar: React.FC<DeviceBarProps> = ({
         );
     };
 
+    const rootClass = embedded
+        ? "flex flex-row gap-2 flex-1 min-w-0 px-2 items-center overflow-x-hidden h-8"
+        : "flex flex-row gap-2 px-4 py-1 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 items-center overflow-x-hidden";
+
     return (
-        <div
-            ref={containerRef}
-            className="flex flex-row gap-2 px-4 py-1 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 items-center overflow-x-hidden"
-            data-testid="device-bar"
-        >
+        <div ref={containerRef} className={rootClass} data-testid="device-bar">
             {visible.map(renderBtn)}
             {overflow.length > 0 && (
                 <DropdownMenu.Root>
                     <DropdownMenu.Trigger asChild>
-                        <button className="flex items-center justify-center w-8 h-8 rounded bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-lg font-bold">
+                        <button
+                            type="button"
+                            className="flex items-center justify-center w-8 h-8 rounded bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-lg font-bold shrink-0"
+                        >
                             …
                         </button>
                     </DropdownMenu.Trigger>

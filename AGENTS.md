@@ -22,7 +22,8 @@
 
 | 命令 | 用途 |
 |------|------|
-| `pnpm --filter @explorasa/desktop run agent:debug health` | 探测 Vite `http://localhost:1422` |
+| `pnpm --filter @explorasa/desktop run agent:debug health` | 探测 Vite `http://localhost:1422`（Tauri/日常 dev） |
+| `pnpm --filter @explorasa/desktop e2e` | Playwright mock Vite **`http://localhost:4176`**（与 1422 隔离，见 `ws/prj/port.md`） |
 | `pnpm --filter @explorasa/desktop run agent:debug rust-test` | Rust `cargo test` |
 | `pnpm --filter @explorasa/desktop run agent:debug e2e-smoke` | Playwright 冒烟（自动起 Vite） |
 | `pnpm --filter @explorasa/desktop run e2e:tauri` | RFC-023：Rust 文件操作回归 + Playwright parity |

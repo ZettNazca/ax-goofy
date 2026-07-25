@@ -27,6 +27,7 @@ import {
   compressFiles,
 } from "../api/archive-bridge";
 import { useFileOps } from "../hooks/useFileOps";
+import { useFilePaneDragDrop } from "../hooks/useFilePaneDragDrop";
 import { useFilePaneCommands } from "../hooks/useFilePaneCommands";
 import { useKeyboardNav } from "../hooks/useKeyboardNav";
 import type { QuickSearchState } from "../hooks/useKeyboardNav";
@@ -181,6 +182,21 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
     },
     [selectedRowKeys, visibleEntries, currentPath]
   );
+
+  const dragDropEnabled = !isRemote && !isInArchive;
+  const {
+    rowDraggable,
+    isDragOver,
+    handleRowDragStart,
+    handleRowDragEnd,
+    handleDragEnter,
+    handleDragOver,
+    handleDrop,
+  } = useFilePaneDragDrop({
+    paneIndex,
+    dragDropEnabled,
+    getSelectedPaths,
+  });
 
   /* ---- 键盘导航 hook ---- */
   const { cursorIndex, setCursorIndex, isFocused, quickSearch } =
@@ -569,7 +585,15 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       </div>
 
       {/* 文件列表区域（含快速搜索浮层） */}
-      <div className="flex-1 min-h-0 relative" ref={contentRef}>
+      <div
+        className={`flex-1 min-h-0 relative transition-shadow ${
+          isDragOver ? "ring-2 ring-teal-400 dark:ring-teal-500 ring-inset" : ""
+        }`}
+        ref={contentRef}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
         <div className="overflow-y-auto h-full box-border">
           <ResizableTable
             key={currentPath}
@@ -585,6 +609,12 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
             cursorIndex={cursorIndex}
             isFocused={isFocused}
             onRowClick={setCursorIndex}
+            rowDraggable={rowDraggable}
+            onRowDragStart={handleRowDragStart}
+            onRowDragEnd={handleRowDragEnd}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
           />
         </div>
         <QuickSearchOverlay {...quickSearch} />

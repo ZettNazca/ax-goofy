@@ -7,5 +7,5 @@
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true
   },
-  "include": ["vite.config.ts", "config/desktop-dev-port.json"]
+  "include": ["vite.config.ts", "config/desktop-dev-port.json", "config/desktop-e2e-port.json"]
 }

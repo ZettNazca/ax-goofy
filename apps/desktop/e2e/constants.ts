@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const { port } = JSON.parse(
-    readFileSync(join(__dirname, "..", "config", "desktop-dev-port.json"), "utf8"),
+    readFileSync(join(__dirname, "..", "config", "desktop-e2e-port.json"), "utf8"),
 ) as { port: number };
 
-/** E2E 访问本地 dev server 的根地址（与 Vite / Tauri devUrl 一致） */
+/** Playwright E2E mock Vite（与 Tauri dev 1422 隔离，见 ws/prj/port.md） */
 export const E2E_BASE_URL = `http://localhost:${port}` as const;
