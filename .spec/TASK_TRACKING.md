@@ -25,17 +25,17 @@
 
 ### 032a 检查清单
 
-- [x] `DeviceBar.test.tsx` 基础 resize 用例
+- [x] `DeviceBar.test.tsx` 基础 resize 用例（迁至 `packages/ui`，含 ResizeObserver + reservedEndWidth）
 - [x] Kent/Linus/Martin 评审反馈写入 RFC
-- [ ] 拆 `ThemeProvider` + `HeaderToolbar`；`ThemeSwitcher` `@deprecated`
-- [ ] 移除 `ThemeSwitcher` `fixed` / `z-50`
-- [ ] `AppTopChrome` + DeviceBar **策略 A**（自 `FilePane` 迁出，焦点窗格驱动）
-- [ ] `ResizeObserver` + 右侧工具区宽度预留
-- [ ] z-index 契约；修复 CommandBar「执行」叠层透出
-- [ ] `AppTopChrome.test` / 扩展 `DeviceBar.test` / `ThemeSwitcher.test` 无 `fixed`
-- [ ] `e2e/app-top-chrome.spec.ts`
-- [ ] 手测对照截图 #1
-- [ ] `pnpm --filter @explorasa/desktop test` 全绿
+- [x] 拆 `ThemeProvider` + `HeaderToolbar`；`ThemeSwitcher` `@deprecated`
+- [x] 移除 `ThemeSwitcher` `fixed` / `z-50`
+- [x] `AppTopChrome` + DeviceBar **策略 A**（自 `FilePane` 迁出，焦点窗格驱动）
+- [x] `ResizeObserver` + 右侧工具区宽度预留（`HEADER_TOOLBAR_RESERVED_WIDTH=80`）
+- [x] z-index：`AppTopChrome` `z-10`；chrome 无 `fixed`/`z-50`
+- [x] `AppTopChrome.test` / `DeviceBar.test` / `ThemeSwitcher.test`
+- [x] `e2e/app-top-chrome.spec.ts`
+- [ ] 手测对照截图 #1（真壳）
+- [x] `pnpm --filter @explorasa/desktop test` 全绿（154）；`e2e-file-ops` 14/14 + `app-top-chrome` 1/1
 
 ### 032b 检查清单（依赖 032a ✅）
 

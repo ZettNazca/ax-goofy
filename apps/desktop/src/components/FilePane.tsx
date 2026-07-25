@@ -294,8 +294,8 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
   /* ---- 加载磁盘设备列表 ---- */
   useEffect(() => {
     listDrives().then((data) => {
-      const filterLogicalDisks = (devices: DeviceInfo[]) =>
-        devices
+      const filterLogicalDisks = (raw: DeviceInfo[]) =>
+        raw
           .map((dev) => ({
             ...dev,
             mountpoints: dev.mountpoints.filter(
@@ -515,7 +515,6 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
     dispatch(fetchDirectoryForTab({ paneIndex, path: newPath }));
   };
 
-  /* ---- 设备栏点击 ---- */
   const handleDeviceClick = (mountPath: string) => {
     dispatch(fetchDirectoryForTab({ paneIndex, path: mountPath }));
   };

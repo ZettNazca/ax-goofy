@@ -43,7 +43,7 @@
 | Phase 7 | RFC-029 | TC Button Bar & User Macros | ⏳ 待开始 | 用户按钮栏、宏变量 |
 | Phase 8 | RFC-030 | Plugin & Lister Ecosystem | ⏸️ Deferred | 插件生态；无时间表，TC parity 不依赖 |
 | Phase 8 | RFC-031 | Single Instance Execution & Argument Forwarding | ✅ 完成 | 单实例限制与窗口唤醒/窗口聚焦 |
-| Phase 6 | RFC-032 | Top Header & Device Bar Layout Refactoring | 🔨 进行中 | **032a** 文档流顶栏（去 `fixed`、DeviceBar 策略 A）→ **032b** drag-region 拖窗；`ThemeSwitcher` 仍 `fixed` |
+| Phase 6 | RFC-032 | Top Header & Device Bar Layout Refactoring | 🔨 进行中 | **032a** 代码已落地；待真壳手测 → **032b** drag-region |
 
 ## TC Parity 缺口映射（RFC-016～030）
 

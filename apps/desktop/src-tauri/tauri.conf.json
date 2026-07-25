@@ -19,12 +19,17 @@
         "windows": [
             {
                 "title": "Explorasa",
+                "label": "main",
                 "width": 1200,
                 "height": 800,
                 "resizable": true,
                 "fullscreen": false,
                 "center": true,
-                "dragDropEnabled": false
+                "decorations": true,
+                "dragDropEnabled": false,
+                "hiddenTitle": true,
+                "titleBarStyle": "Overlay",
+                "acceptFirstMouse": true
             }
         ],
         "security": {

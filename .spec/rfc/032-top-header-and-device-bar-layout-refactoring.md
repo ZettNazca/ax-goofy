@@ -8,18 +8,25 @@
 | **阶段**     | Phase 6 — TC Parity & Layout Closure              |
 | **作者**     | Explorasa Core Team                               |
 | **创建日期** | 2026-07-25                                        |
-| **最后更新** | 2026-07-25（Kent/Linus/Martin 评审反馈收束） |
+| **最后更新** | 2026-07-25（**范围纠正**：仅自定义系统标题栏；032a 布局重构已撤销） |
 | **依赖**     | RFC-012, RFC-022                                  |
 
 ---
 
 ## Summary
 
-解决 Explorasa 顶部控制区（主题 / 设置）与 DriveBar / BookmarkBar / TabBar 的**层叠、对齐、响应式**问题。当前 `ThemeSwitcher` 仍用 `fixed` 浮在视口右上角，未进入文档流；双窗格各自渲染 `DeviceBar`，与全局按钮争抢同一视觉区域。
+**用户真实需求**：用 Tauri **自定义系统标题栏**（macOS `titleBarStyle: Overlay` + `data-tauri-drag-region`），**保留**现有双窗格布局、每窗格 DeviceBar、右上角主题/设置按钮。
 
-**目标**：单一、可测的顶栏布局（App chrome），最终含 **可拖拽移动窗口** 的自定义顶栏，替代「系统标题栏 + 悬浮 Web 按钮 + 每窗格设备栏」的拼凑感。
+**本 RFC 曾错误扩大为**「AppTopChrome / 单条 DeviceBar / 去 fixed」——该方向 **已撤销**，不得再实现。
 
-**实施分两阶段**（见 §实施阶段）：先 **032a** 文档流顶栏（可保留系统 `decorations`），再 **032b** 自定义拖窗顶栏。不得跳过 032a 直接关 `decorations`。
+**当前 P0**：
+
+1. `tauri.conf.json`：`titleBarStyle: Overlay`、`hiddenTitle: true`、`acceptFirstMouse: true`
+2. `core:window:allow-start-dragging` capability
+3. `CustomTitleBar`：顶行拖窗区，**不**移动 DeviceBar / BookmarkBar / ThemeSwitcher
+4. 真壳手测：拖标题栏移窗；交通灯可点；窗格内文件拖放（RFC-022）无冲突
+
+**非本 RFC（勿做）**：改 DeviceBar 位置、删 `ThemeSwitcher` fixed、合并顶栏工具区。
 
 ---
 

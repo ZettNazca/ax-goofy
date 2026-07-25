@@ -2,7 +2,7 @@ import React, { useEffect, useCallback, useRef, useMemo, useState } from "react"
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import {
   SplitterLayout,
-  ThemeProvider,
+  ThemeSwitcher,
   ProgressDialog,
   ConflictDialog,
   SearchDialog,
@@ -21,7 +21,8 @@ import type { ConnectDialogConfig, SearchDialogOptions, DirCompareOptions, Setti
 import "@explorasa/ui/styles";
 import "./App.scss";
 import FilePane from "./components/FilePane";
-import AppTopChrome from "./components/AppTopChrome";
+import CustomTitleBar from "./components/CustomTitleBar";
+import { CUSTOM_TITLE_BAR_HEIGHT_PX } from "./components/titleBarConstants";
 import TransferQueuePanel from "./components/TransferQueuePanel";
 import {
   fetchDirectoryForTab,
@@ -41,7 +42,6 @@ import {
 } from "./app/filePaneDropBridge";
 import { useCommandBar } from "./hooks/useCommandBar";
 import { useUserCommands } from "./hooks/useUserCommands";
-import { useDeviceList } from "./hooks/useDeviceList";
 import { useTabPersistence } from "./hooks/useTabPersistence";
 import {
   setSearchDialogOpen,
@@ -257,18 +257,6 @@ const App: React.FC = () => {
 
   const pane0FallbackPath = effectiveDir(pane0Path, homeDir);
   const pane1FallbackPath = effectiveDir(pane1Path, homeDir);
-  const focusedPanePath =
-    focusedPaneIndex === 0 ? pane0FallbackPath : pane1FallbackPath;
-  const devices = useDeviceList();
-
-  const handleFocusedDeviceClick = useCallback(
-    (mountPath: string) => {
-      dispatch(
-        fetchDirectoryForTab({ paneIndex: focusedPaneIndex, path: mountPath })
-      );
-    },
-    [dispatch, focusedPaneIndex]
-  );
 
   const handleBrowseCustomStartupPath = useCallback(async () => {
     const selected = await openDirectoryDialog({
@@ -646,13 +634,18 @@ const App: React.FC = () => {
       fontFamily={configState.appearance.fontFamily}
       fontSize={configState.appearance.fontSize}
       onThemeToggle={() => {
-        const nextId = configState.theme.activeThemeId === "dark" ? "light" : "dark";
+        const nextId =
+          configState.theme.activeThemeId === "dark" ? "light" : "dark";
         dispatch(setActiveTheme(nextId));
       }}
       onOpenSettings={() => dispatch(setSettingsOpen(true))}
+      toolbarOffsetTop={CUSTOM_TITLE_BAR_HEIGHT_PX}
     >
-      <div className="flex flex-col h-full w-full bg-white dark:bg-gray-900">
-        {/* 书签工具栏 */}
+      <CustomTitleBar />
+      <div
+        className="flex flex-col h-full w-full bg-white dark:bg-gray-900"
+        style={{ paddingTop: CUSTOM_TITLE_BAR_HEIGHT_PX }}
+      >
         {configState.layout.showToolbar && (
           <BookmarkBar
             visible={bookmarkState.showBar}
@@ -666,8 +659,8 @@ const App: React.FC = () => {
           />
         )}
 
-        <div className="flex-1 flex h-full w-full overflow-hidden">
-          <div className="h-full w-full overflow-hidden">
+        <div className="flex-1 flex flex-col min-h-0 w-full overflow-hidden">
+          <div className="flex-1 min-h-0 w-full overflow-hidden">
             <SplitterLayout primaryIndex={0} percentage>
               <FilePane paneIndex={0} />
               <FilePane paneIndex={1} />

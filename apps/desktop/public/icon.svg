@@ -1,55 +1,57 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none" role="img" aria-label="Explorasa">
-  <!--
-    macOS app icon: 1024×1024, square canvas (system applies squircle mask).
-    Design for ~64px Dock: bold shapes, no nested window chrome or traffic lights.
-  -->
+  <!-- macOS Dock icon: dark base + luminous dual-pane glyph -->
   <defs>
-    <linearGradient id="bg" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#34d399"/>
-      <stop offset="0.42" stop-color="#0d9488"/>
-      <stop offset="1" stop-color="#064e3b"/>
+    <linearGradient id="bg" x1="180" y1="120" x2="844" y2="904" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1e3a5f"/>
+      <stop offset="0.45" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#042f2e"/>
     </linearGradient>
-    <linearGradient id="bgShine" x1="512" y1="80" x2="512" y2="520" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
+    <radialGradient id="glow" cx="0.35" cy="0.28" r="0.72">
+      <stop offset="0" stop-color="#5eead4" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="pane" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.97"/>
-      <stop offset="1" stop-color="#ecfdf5" stop-opacity="0.82"/>
+      <stop offset="0" stop-color="#f0fdfa"/>
+      <stop offset="1" stop-color="#99f6e4"/>
     </linearGradient>
-    <linearGradient id="paneShadow" x1="512" y1="220" x2="512" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#022c22" stop-opacity="0"/>
-      <stop offset="1" stop-color="#022c22" stop-opacity="0.22"/>
-    </linearGradient>
+    <filter id="paneShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
   </defs>
 
-  <!-- Full-bleed background (no inset faux window) -->
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <rect width="1024" height="1024" fill="url(#bgShine)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
 
-  <!-- Dual-pane card -->
-  <g>
-    <rect x="168" y="248" width="688" height="528" rx="56" fill="url(#paneShadow)"/>
-    <rect x="152" y="232" width="336" height="528" rx="48" fill="url(#pane)"/>
-    <rect x="536" y="232" width="336" height="528" rx="48" fill="url(#pane)"/>
+  <g filter="url(#paneShadow)">
+    <!-- Split panes -->
+    <rect x="148" y="248" width="340" height="528" rx="52" fill="url(#pane)"/>
+    <rect x="536" y="248" width="340" height="528" rx="52" fill="url(#pane)"/>
 
-    <!-- Center splitter -->
-    <rect x="500" y="280" width="24" height="432" rx="12" fill="#0f766e" fill-opacity="0.18"/>
+    <!-- Splitter -->
+    <rect x="496" y="288" width="32" height="448" rx="16" fill="#0d9488" fill-opacity="0.35"/>
 
-    <!-- Left: list (4 bold rows) -->
+    <!-- Left list -->
     <g fill="#0f766e">
-      <rect x="200" y="320" width="240" height="36" rx="18" fill-opacity="0.88"/>
-      <rect x="200" y="392" width="196" height="36" rx="18" fill-opacity="0.62"/>
-      <rect x="200" y="464" width="220" height="36" rx="18" fill-opacity="0.44"/>
-      <rect x="200" y="536" width="168" height="36" rx="18" fill-opacity="0.30"/>
+      <rect x="188" y="320" width="260" height="44" rx="22" fill-opacity="0.92"/>
+      <rect x="188" y="400" width="210" height="44" rx="22" fill-opacity="0.68"/>
+      <rect x="188" y="480" width="236" height="44" rx="22" fill-opacity="0.46"/>
     </g>
 
-    <!-- Right: 2×2 grid (readable at small sizes) -->
+    <!-- Right list (mirror TC dual list, not grid) -->
     <g fill="#0f766e">
-      <rect x="576" y="320" width="120" height="120" rx="28" fill-opacity="0.82"/>
-      <rect x="712" y="320" width="120" height="120" rx="28" fill-opacity="0.58"/>
-      <rect x="576" y="456" width="120" height="120" rx="28" fill-opacity="0.42"/>
-      <rect x="712" y="456" width="120" height="120" rx="28" fill-opacity="0.28"/>
+      <rect x="576" y="320" width="260" height="44" rx="22" fill-opacity="0.92"/>
+      <rect x="576" y="400" width="210" height="44" rx="22" fill-opacity="0.68"/>
+      <rect x="576" y="480" width="236" height="44" rx="22" fill-opacity="0.46"/>
     </g>
+
+    <!-- Transfer chevron -->
+    <path
+      d="M488 512h32M504 496l16 16-16 16"
+      stroke="#ffffff"
+      stroke-opacity="0.85"
+      stroke-width="14"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
   </g>
 </svg>
