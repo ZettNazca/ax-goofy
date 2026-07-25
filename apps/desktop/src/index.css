@@ -55,6 +55,19 @@ body {
     overflow: hidden;
 }
 
+/* Tauri 自定义标题栏拖窗区域（与 data-tauri-drag-region 双保险） */
+.custom-title-bar {
+    -webkit-app-region: drag;
+    app-region: drag;
+}
+
+.custom-title-bar button,
+.custom-title-bar a,
+.custom-title-bar input {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
 a {
     font-weight: 500;
     color: #646cff;

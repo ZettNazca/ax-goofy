@@ -1,4 +1,5 @@
 mod commands;
+mod macos_window;
 mod menu;
 
 use commands::archive_commands::{compress_files, extract_archive, list_archive};
@@ -64,6 +65,8 @@ pub fn run() {
             if let Err(err) = install_file_op_global_shortcuts(app.handle()) {
                 log::warn!("F7/F8 全局快捷键注册失败: {err}");
             }
+
+            macos_window::configure_main_window_title_bar(app);
 
             Ok(())
         })

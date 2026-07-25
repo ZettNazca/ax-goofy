@@ -22,6 +22,7 @@ import "@explorasa/ui/styles";
 import "./App.scss";
 import FilePane from "./components/FilePane";
 import CustomTitleBar from "./components/CustomTitleBar";
+import AppShell from "./components/AppShell";
 import { CUSTOM_TITLE_BAR_HEIGHT_PX } from "./components/titleBarConstants";
 import TransferQueuePanel from "./components/TransferQueuePanel";
 import {
@@ -641,11 +642,7 @@ const App: React.FC = () => {
       onOpenSettings={() => dispatch(setSettingsOpen(true))}
       toolbarOffsetTop={CUSTOM_TITLE_BAR_HEIGHT_PX}
     >
-      <CustomTitleBar />
-      <div
-        className="flex flex-col h-full w-full bg-white dark:bg-gray-900"
-        style={{ paddingTop: CUSTOM_TITLE_BAR_HEIGHT_PX }}
-      >
+      <AppShell>
         {configState.layout.showToolbar && (
           <BookmarkBar
             visible={bookmarkState.showBar}
@@ -702,7 +699,7 @@ const App: React.FC = () => {
             正在执行 {Object.keys(activeOps).length} 个操作...
           </div>
         )}
-      </div>
+      </AppShell>
 
       {/* 进度对话框 */}
       {firstActiveOp && firstActiveOp.status === "running" && (

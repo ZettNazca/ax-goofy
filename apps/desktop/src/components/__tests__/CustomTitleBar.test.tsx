@@ -8,5 +8,6 @@ describe("CustomTitleBar", () => {
     render(<CustomTitleBar />);
     const bar = screen.getByTestId("custom-title-bar");
     expect(bar).toHaveAttribute("data-tauri-drag-region");
+    expect(bar).toHaveClass("custom-title-bar");
   });
 });
