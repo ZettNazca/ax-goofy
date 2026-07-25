@@ -29,7 +29,7 @@ target/
 *.sw?
 
 # Test
-/test-results/
-/playwright-report/
-/playwright/.cache/
+test-results/
+playwright-report/
+playwright/.cache/
 __pycache__
