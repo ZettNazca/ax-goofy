@@ -100,6 +100,7 @@ import {
   getAllPresets,
   setStartupMode,
   setCustomStartupPath,
+  setFileOpsAuditLogEnabled,
 } from "./app/configSlice";
 import {
   compareDirectories,
@@ -846,6 +847,10 @@ const App: React.FC = () => {
         onStartupModeChange={(mode) => dispatch(setStartupMode(mode))}
         onCustomStartupPathChange={(path) => dispatch(setCustomStartupPath(path))}
         onBrowseCustomStartupPath={() => void handleBrowseCustomStartupPath()}
+        fileOpsAuditLogEnabled={configState.fileOps.auditLogEnabled}
+        onFileOpsAuditLogEnabledChange={(enabled) =>
+          dispatch(setFileOpsAuditLogEnabled(enabled))
+        }
         activeThemeId={configState.theme.activeThemeId}
         themes={allThemes as SettingsTheme[]}
         onThemeChange={(id) => dispatch(setActiveTheme(id))}

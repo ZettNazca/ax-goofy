@@ -27,7 +27,7 @@
 | Phase 5 | RFC-013 | Extended TC Parity & Quality | ✅ P0 已交付 | P1 已由 **RFC-023** 收束（WebDriver 开放） |
 | Phase 5 | RFC-014 | Home Directory & Startup Path Defaults | ✅ P0 已交付 | P1/P2 已由 **RFC-024** 收束 |
 | Phase 6 | RFC-015 | Rust Backend Cargo Workspace Refactoring | ✅ 完成 | `crates/*` workspace |
-| Phase 6 | RFC-016 | Core File Operations Parity | ✅ P0 已交付 | 全部自动重命名、symlink 防环、冲突策略持久化；P1 审计日志见 RFC 正文 |
+| Phase 6 | RFC-016 | Core File Operations Parity | ✅ P0+P1 已交付 | P1 审计日志 + 撤销路径对齐；右键菜单见缺口表 |
 | Phase 6 | RFC-017 | Search & Duplicate Finder | ⏳ 待开始 | 重复文件、搜索模板、归档内搜索 |
 | Phase 6 | RFC-018 | Quick View & Viewer Parity | ⏳ 待开始 | Ctrl+Q、增强预览、MD/PDF/媒体 |
 | Phase 6 | RFC-019 | Archive Format Parity | ⏳ 待开始 | 7Z/RAR、TAR.BZ2/XZ、归档互拷/追加 |
@@ -95,8 +95,8 @@
 
 | 序 | RFC | 范围 | 状态 |
 |----|-----|------|------|
-| 1 | **RFC-016 P1** | 操作审计 JSONL、撤销路径与 `autorename` 落盘对齐 | ⏳ **下一项** |
-| 2 | **RFC-019** | 7Z/RAR 只读、TAR.BZ2/XZ、归档互拷/追加 | ⏳ |
+| 1 | **RFC-016 P1** | 操作审计 JSONL、撤销路径与 `autorename` 落盘对齐 | ✅ 已交付 |
+| 2 | **RFC-019** | 7Z/RAR 只读、TAR.BZ2/XZ、归档互拷/追加 | ⏳ **下一项** |
 | 3 | **RFC-027 P0** | 文件属性、递归目录大小（从 Phase 7 提前） | ⏳ |
 | 4 | **RFC-017 P0** | 重复文件查找 → 批量删除工作流 | ⏳ |
 | 5 | **RFC-022 P2** | 窗格/标签间拖放复制·移动 | ⏳ |

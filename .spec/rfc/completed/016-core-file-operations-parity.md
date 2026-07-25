@@ -4,7 +4,7 @@
 | ------------ | --------------------------------------- |
 | **编号**     | RFC-016                                 |
 | **标题**     | Core File Operations Parity             |
-| **状态**     | ✅ P0 已交付（P1 开放）                 |
+| **状态**     | ✅ P0+P1 已交付（P1 2026-07-24）       |
 | **阶段**     | Phase 6 — TC Parity Closure             |
 | **作者**     | Explorasa Core Team                     |
 | **创建日期** | 2026-07-24                              |
@@ -38,7 +38,7 @@
 - [x] `ConflictDialog`：全部自动重命名 + `resolve_conflict` `autorename_all`
 - [x] `OpStrategyRegistry`：`overwrite_all` / `skip_all` / `autorename_all` 对后续冲突生效
 - [x] `SymlinkCycleGuard`：目录 (dev,ino) 防环；复制时不跟随 symlink
-- [ ] `audit_log` 模块（P1）
+- [x] `audit_log` 模块（P1）
 - [x] Jest `ConflictDialog`；Rust `explorasa-core-ops` + `file_ops` 单测
 
 ---

@@ -197,6 +197,32 @@ describe("fileOpsSlice", () => {
     });
   });
 
+  it("registerFileOpUndoMeta(copy) + transfers 覆盖 autorename 路径", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "copy" }));
+    state = fileOpsReducer(
+      state,
+      registerFileOpUndoMeta({
+        opId,
+        kind: "copy",
+        sources: ["/src/b.txt"],
+        destDir: "/out",
+      }),
+    );
+    state = fileOpsReducer(
+      state,
+      completeOperation({
+        opId,
+        success: true,
+        filesProcessed: 1,
+        transfers: [{ from: "/src/b.txt", to: "/out/b (1).txt" }],
+      }),
+    );
+    expect(state.fileOpUndoStack[0]).toEqual({
+      kind: "copy",
+      destPaths: ["/out/b (1).txt"],
+    });
+  });
+
   it("move 失败完成 不入撤销栈", () => {
     let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "move" }));
     state = fileOpsReducer(

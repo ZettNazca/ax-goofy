@@ -29,11 +29,19 @@ export interface ConflictInfo {
 }
 
 /** 操作完成结果（与 Rust FileOpResult 对应） */
+export interface ResolvedTransfer {
+  from: string;
+  to: string;
+}
+
+/** 操作完成结果（与 Rust FileOpResult 对应） */
 export interface FileOpResult {
   opId: string;
   success: boolean;
   filesProcessed: number;
   error?: string;
+  /** 实际落盘路径（含 autorename） */
+  transfers?: ResolvedTransfer[];
 }
 
 /** Rust 在文件操作命令开始工作时发出（`file-op-started`） */

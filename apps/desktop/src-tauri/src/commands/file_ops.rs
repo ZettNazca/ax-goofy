@@ -1,10 +1,13 @@
-use explorasa_core_ops::{split_conflict_choice, OpStrategyRegistry, SymlinkCycleGuard};
+use explorasa_core_ops::{
+    append_audit_entry, split_conflict_choice, AuditLogEntry, OpStrategyRegistry,
+    ResolvedTransfer, SymlinkCycleGuard, AUDIT_LOG_FILE_NAME,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::fs;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{Mutex, RwLock};
@@ -49,6 +52,9 @@ pub struct FileOpResult {
     pub success: bool,
     pub files_processed: u32,
     pub error: Option<String>,
+    /// 实际落盘路径（含 autorename），供撤销与审计
+    #[serde(default)]
+    pub transfers: Vec<ResolvedTransfer>,
 }
 
 /// 通知前端立即注册活跃操作（须在首条 `file-op-progress` 之前发出，避免 Redux 无 opId 丢弃进度）
@@ -60,7 +66,66 @@ pub struct FileOpStarted {
     pub op_type: String,
 }
 
-/// 全局取消令牌注册表
+/// 从磁盘加载配置 JSON（供审计开关等内部逻辑使用）
+pub async fn load_config_json(app: &AppHandle) -> serde_json::Value {
+    match super::config_commands::load_config(app.clone()).await {
+        Ok(v) => v,
+        Err(_) => serde_json::json!({}),
+    }
+}
+
+/// RFC-016 P1：操作审计日志开关（`fileOps.auditLogEnabled`）
+pub async fn is_file_ops_audit_enabled(app: &AppHandle) -> bool {
+    load_config_json(app)
+        .await
+        .get("fileOps")
+        .and_then(|v| v.get("auditLogEnabled"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
+fn record_transfer(transfers: &mut Vec<ResolvedTransfer>, from: &Path, to: &Path) {
+    transfers.push(ResolvedTransfer {
+        from: from.to_string_lossy().to_string(),
+        to: to.to_string_lossy().to_string(),
+    });
+}
+
+async fn maybe_write_audit_log(app: &AppHandle, op_type: &str, result: &FileOpResult) {
+    if !is_file_ops_audit_enabled(app).await {
+        return;
+    }
+    let Ok(data_dir) = app.path().app_data_dir() else {
+        return;
+    };
+    let log_path = data_dir.join("audit").join(AUDIT_LOG_FILE_NAME);
+    let entry = AuditLogEntry {
+        timestamp_secs: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+        op_type: op_type.to_string(),
+        op_id: result.op_id.clone(),
+        success: result.success,
+        files_processed: result.files_processed,
+        transfers: result.transfers.clone(),
+        error: result.error.clone(),
+    };
+    if let Err(err) = append_audit_entry(&log_path, &entry).await {
+        log::warn!("写入文件操作审计日志失败: {err}");
+    }
+}
+
+async fn emit_file_op_complete(
+    app: &AppHandle,
+    op_type: &str,
+    result: FileOpResult,
+) -> FileOpResult {
+    maybe_write_audit_log(app, op_type, &result).await;
+    let _ = app.emit("file-op-complete", &result);
+    result
+}
+
 pub struct CancelRegistry {
     tokens: RwLock<HashMap<String, tokio::sync::watch::Sender<bool>>>,
 }
@@ -276,6 +341,7 @@ async fn copy_dir_recursive(
     strategy_registry: &OpStrategyRegistry,
     conflict_waiter: &ConflictWaiter,
     cycle_guard: &mut SymlinkCycleGuard,
+    transfers: &mut Vec<ResolvedTransfer>,
 ) -> Result<(), String> {
     cycle_guard.enter_directory(src)?;
 
@@ -301,6 +367,7 @@ async fn copy_dir_recursive(
 
         if ft.is_symlink() {
             copy_symlink(&src_child, &dest_child).await?;
+            record_transfer(transfers, &src_child, &dest_child);
             progress.files_done += 1;
             maybe_emit_progress(app, progress, last_emit);
             continue;
@@ -318,6 +385,7 @@ async fn copy_dir_recursive(
                 strategy_registry,
                 conflict_waiter,
                 cycle_guard,
+                transfers,
             ))
             .await?;
         } else {
@@ -333,6 +401,7 @@ async fn copy_dir_recursive(
 
             if let Some(target) = actual_dest {
                 copy_file_chunked(&src_child, &target, app, progress, last_emit, cancel_rx).await?;
+                record_transfer(transfers, &src_child, &target);
                 progress.files_done += 1;
                 maybe_emit_progress(app, progress, last_emit);
             }
@@ -488,6 +557,7 @@ pub async fn copy_files(
     let _ = app.emit("file-op-progress", progress.clone());
     let mut last_emit = Instant::now();
     let ret_id = op_id.clone();
+    let mut transfers = Vec::new();
 
     let run_result: Result<(), String> = async {
         for s in &sources {
@@ -509,8 +579,10 @@ pub async fn copy_files(
                     registry_ref,
                     waiter_ref,
                     &mut cycle_guard,
+                    &mut transfers,
                 )
                 .await?;
+                record_transfer(&mut transfers, &src_path, &target);
             } else {
                 let actual_dest = resolve_dest_conflict(
                     &src_path,
@@ -532,6 +604,7 @@ pub async fn copy_files(
                         &mut cancel_rx,
                     )
                     .await?;
+                    record_transfer(&mut transfers, &src_path, &d);
                     progress.files_done += 1;
                 }
             }
@@ -543,15 +616,18 @@ pub async fn copy_files(
     let _ = app.emit("file-op-progress", progress.clone());
     let error_msg = run_result.as_ref().err().cloned();
     let success = run_result.is_ok();
-    let _ = app.emit(
-        "file-op-complete",
+    let _ = emit_file_op_complete(
+        &app,
+        "copy",
         FileOpResult {
             op_id: op_id.clone(),
             success,
             files_processed: progress.files_done,
             error: error_msg,
+            transfers,
         },
-    );
+    )
+    .await;
 
     strategy_registry.remove(&op_id).await;
     cancel_registry.remove(&op_id).await;
@@ -611,6 +687,7 @@ pub async fn move_files(
     let _ = app.emit("file-op-progress", progress.clone());
     let mut last_emit = Instant::now();
     let ret_id = op_id.clone();
+    let mut transfers = Vec::new();
 
     let run_result: Result<(), String> = async {
         for s in &sources {
@@ -630,6 +707,7 @@ pub async fn move_files(
 
             match fs::rename(&src_path, &final_dest).await {
                 Ok(_) => {
+                    record_transfer(&mut transfers, &src_path, &final_dest);
                     if src_path.is_dir() {
                         let (_, files) = calc_dir_size(&final_dest).await;
                         progress.files_done += files;
@@ -656,11 +734,13 @@ pub async fn move_files(
                                 registry_ref,
                                 waiter_ref,
                                 &mut cycle_guard,
+                                &mut transfers,
                             )
                             .await?;
                             fs::remove_dir_all(&src_path)
                                 .await
                                 .map_err(|e| format!("删除源目录失败: {}", e))?;
+                            record_transfer(&mut transfers, &src_path, &final_dest);
                         } else {
                             copy_file_chunked(
                                 &src_path,
@@ -674,6 +754,7 @@ pub async fn move_files(
                             fs::remove_file(&src_path)
                                 .await
                                 .map_err(|e| format!("删除源文件失败: {}", e))?;
+                            record_transfer(&mut transfers, &src_path, &final_dest);
                             progress.files_done += 1;
                         }
                     } else {
@@ -689,15 +770,18 @@ pub async fn move_files(
     let _ = app.emit("file-op-progress", progress.clone());
     let error_msg = run_result.as_ref().err().cloned();
     let success = run_result.is_ok();
-    let _ = app.emit(
-        "file-op-complete",
+    let _ = emit_file_op_complete(
+        &app,
+        "move",
         FileOpResult {
             op_id: op_id.clone(),
             success,
             files_processed: progress.files_done,
             error: error_msg,
+            transfers,
         },
-    );
+    )
+    .await;
 
     strategy_registry.remove(&op_id).await;
     cancel_registry.remove(&op_id).await;
@@ -735,6 +819,7 @@ pub async fn delete_files(
     );
     let _ = app.emit("file-op-progress", progress.clone());
     let mut last_emit = Instant::now();
+    let mut transfers = Vec::new();
 
     for p_str in &paths {
         if *cancel_rx.borrow() {
@@ -756,20 +841,24 @@ pub async fn delete_files(
                 .map_err(|e| format!("删除文件失败 {}: {}", p.display(), e))?;
         }
 
+        record_transfer(&mut transfers, &p, &p);
         progress.files_done += 1;
         progress.bytes_done = progress.files_done as u64;
         maybe_emit_progress(&app, &progress, &mut last_emit);
     }
 
-    let _ = app.emit(
-        "file-op-complete",
+    let _ = emit_file_op_complete(
+        &app,
+        "delete",
         FileOpResult {
             op_id: op_id.clone(),
             success: true,
             files_processed: progress.files_done,
             error: None,
+            transfers,
         },
-    );
+    )
+    .await;
 
     cancel_registry.remove(&op_id).await;
     Ok(op_id)

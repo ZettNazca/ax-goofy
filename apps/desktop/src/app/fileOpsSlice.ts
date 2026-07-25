@@ -3,6 +3,7 @@ import type {
   FileOpProgress,
   ConflictInfo,
   FileOpResult,
+  ResolvedTransfer,
 } from "../api/file-ops-bridge";
 import { basenamePath, joinPath } from "../common/path";
 
@@ -88,6 +89,31 @@ const MAX_HISTORY = 50;
 export const MAX_PENDING_FILE_OP_QUEUE = 50;
 
 const MAX_FILE_OP_UNDO = 50;
+
+/** 用 Rust 回传的落盘路径覆盖撤销元数据（修复 autorename 后路径不一致） */
+function reconcileUndoMetaWithTransfers(
+  undoMeta: FileOpUndoFrame,
+  opType: FileOpType | undefined,
+  transfers: ResolvedTransfer[] | undefined,
+): FileOpUndoFrame {
+  if (!transfers?.length || !opType) return undoMeta;
+
+  if (undoMeta.kind === "move" && opType === "move") {
+    return {
+      kind: "move",
+      pairs: transfers.map((t) => ({ from: t.from, to: t.to })),
+    };
+  }
+
+  if (undoMeta.kind === "copy" && opType === "copy") {
+    return {
+      kind: "copy",
+      destPaths: transfers.map((t) => t.to),
+    };
+  }
+
+  return undoMeta;
+}
 
 const fileOpsSlice = createSlice({
   name: "fileOps",
@@ -179,7 +205,12 @@ const fileOpsSlice = createSlice({
           (undoMeta.kind === "copy" && opType === "copy") ||
           (undoMeta.kind === "delete" && opType === "delete"))
       ) {
-        state.fileOpUndoStack.unshift(undoMeta);
+        const reconciled = reconcileUndoMetaWithTransfers(
+          undoMeta,
+          opType,
+          action.payload.transfers,
+        );
+        state.fileOpUndoStack.unshift(reconciled);
         while (state.fileOpUndoStack.length > MAX_FILE_OP_UNDO) {
           state.fileOpUndoStack.pop();
         }

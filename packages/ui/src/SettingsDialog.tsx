@@ -60,6 +60,10 @@ export interface SettingsDialogProps {
   onCustomStartupPathChange: (path: string) => void;
   onBrowseCustomStartupPath: () => void;
 
+  /** 文件操作审计（RFC-016 P1） */
+  fileOpsAuditLogEnabled: boolean;
+  onFileOpsAuditLogEnabledChange: (enabled: boolean) => void;
+
   /** 主题相关 */
   activeThemeId: string;
   themes: SettingsTheme[];
@@ -627,8 +631,11 @@ const GeneralPanel: React.FC<{
   onStartupModeChange: (mode: SettingsStartupMode) => void;
   onCustomStartupPathChange: (path: string) => void;
   onBrowseCustomStartupPath: () => void;
+  fileOpsAuditLogEnabled: boolean;
+  onFileOpsAuditLogEnabledChange: (enabled: boolean) => void;
 }> = (props) => (
-  <div className="space-y-4">
+  <div className="space-y-6">
+    <div className="space-y-4">
     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
       启动时打开目录（仅当活动标签路径为空时生效）
     </label>
@@ -670,6 +677,29 @@ const GeneralPanel: React.FC<{
         </button>
       </div>
     )}
+    </div>
+
+    <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-2">
+      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+        文件操作
+      </label>
+      <label className="flex items-start gap-3 px-3 py-2 rounded hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={props.fileOpsAuditLogEnabled}
+          onChange={(e) => props.onFileOpsAuditLogEnabledChange(e.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          <span className="block text-sm text-gray-800 dark:text-gray-200">
+            记录操作审计日志（JSONL）
+          </span>
+          <span className="block text-xs text-gray-500 dark:text-gray-400">
+            写入应用数据目录 audit/file-ops-audit.jsonl（复制/移动/删除）
+          </span>
+        </span>
+      </label>
+    </div>
   </div>
 );
 
@@ -779,6 +809,8 @@ const SettingsDialog: React.FC<SettingsDialogProps> = (props) => {
                 onStartupModeChange={props.onStartupModeChange}
                 onCustomStartupPathChange={props.onCustomStartupPathChange}
                 onBrowseCustomStartupPath={props.onBrowseCustomStartupPath}
+                fileOpsAuditLogEnabled={props.fileOpsAuditLogEnabled}
+                onFileOpsAuditLogEnabledChange={props.onFileOpsAuditLogEnabledChange}
               />
             )}
             {activeTab === TAB_COLUMNS && (

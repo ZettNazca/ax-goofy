@@ -226,6 +226,16 @@ export interface StartupPreferences {
   customPath: string;
 }
 
+/** 文件操作偏好（RFC-016 P1） */
+export interface FileOpsPreferences {
+  /** 追加 JSONL 审计日志到应用数据目录 */
+  auditLogEnabled: boolean;
+}
+
+const DEFAULT_FILE_OPS_PREFERENCES: FileOpsPreferences = {
+  auditLogEnabled: false,
+};
+
 export const DEFAULT_STARTUP_PREFERENCES: StartupPreferences = {
   mode: "home",
   customPath: "",
@@ -263,6 +273,7 @@ export interface ConfigState {
     defaultDirection: "asc" | "desc";
   };
   startup: StartupPreferences;
+  fileOps: FileOpsPreferences;
   isSettingsOpen: boolean;
   /** 标记是否有未保存的变更 */
   isDirty: boolean;
@@ -298,6 +309,7 @@ const initialState: ConfigState = {
     defaultDirection: "asc",
   },
   startup: { ...DEFAULT_STARTUP_PREFERENCES },
+  fileOps: { ...DEFAULT_FILE_OPS_PREFERENCES },
   isSettingsOpen: false,
   isDirty: false,
   isLoaded: false,
@@ -515,6 +527,11 @@ const configSlice = createSlice({
       state.startup.customPath = action.payload;
       state.isDirty = true;
     },
+
+    setFileOpsAuditLogEnabled(state, action: PayloadAction<boolean>) {
+      state.fileOps.auditLogEnabled = action.payload;
+      state.isDirty = true;
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(loadAppConfig.fulfilled, (state, action) => {
@@ -528,6 +545,7 @@ const configSlice = createSlice({
         if (loaded.layout) Object.assign(state.layout, loaded.layout);
         if (loaded.sorting) Object.assign(state.sorting, loaded.sorting);
         if (loaded.startup) Object.assign(state.startup, loaded.startup);
+        if (loaded.fileOps) Object.assign(state.fileOps, loaded.fileOps);
       }
       state.isLoaded = true;
       state.isDirty = false;
@@ -565,6 +583,7 @@ export const {
   setDefaultSort,
   setStartupMode,
   setCustomStartupPath,
+  setFileOpsAuditLogEnabled,
 } = configSlice.actions;
 
 export default configSlice.reducer;
