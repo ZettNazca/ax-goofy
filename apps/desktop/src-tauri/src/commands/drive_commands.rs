@@ -29,7 +29,8 @@ pub fn list_drives() -> Vec<DriveInfo> {
         .map(|disk| {
             let mount_path = disk.mount_point().to_string_lossy().to_string();
             let device_name = disk.name().to_string_lossy().to_string();
-            let fs_type = String::from_utf8_lossy(disk.file_system().as_encoded_bytes()).to_string();
+            let fs_type =
+                String::from_utf8_lossy(disk.file_system().as_encoded_bytes()).to_string();
             let is_removable = disk.is_removable();
 
             DriveInfo {

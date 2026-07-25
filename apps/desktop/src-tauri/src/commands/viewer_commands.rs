@@ -17,12 +17,58 @@ const HEX_BYTES_PER_LINE: usize = 16;
 
 /// 已知文本类型的文件扩展名列表
 const TEXT_EXTENSIONS: &[&str] = &[
-    "txt", "md", "rs", "ts", "tsx", "js", "jsx", "json", "toml", "yaml",
-    "yml", "xml", "html", "htm", "css", "scss", "sass", "less", "py", "rb",
-    "go", "java", "c", "h", "cpp", "hpp", "cs", "swift", "kt", "sh",
-    "bash", "zsh", "fish", "ps1", "bat", "cmd", "sql", "graphql", "vue",
-    "svelte", "conf", "cfg", "ini", "env", "log", "csv", "tsv", "makefile",
-    "dockerfile", "gitignore", "editorconfig", "lock",
+    "txt",
+    "md",
+    "rs",
+    "ts",
+    "tsx",
+    "js",
+    "jsx",
+    "json",
+    "toml",
+    "yaml",
+    "yml",
+    "xml",
+    "html",
+    "htm",
+    "css",
+    "scss",
+    "sass",
+    "less",
+    "py",
+    "rb",
+    "go",
+    "java",
+    "c",
+    "h",
+    "cpp",
+    "hpp",
+    "cs",
+    "swift",
+    "kt",
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
+    "ps1",
+    "bat",
+    "cmd",
+    "sql",
+    "graphql",
+    "vue",
+    "svelte",
+    "conf",
+    "cfg",
+    "ini",
+    "env",
+    "log",
+    "csv",
+    "tsv",
+    "makefile",
+    "dockerfile",
+    "gitignore",
+    "editorconfig",
+    "lock",
 ];
 
 /// 已知图片类型的文件扩展名列表
@@ -109,10 +155,8 @@ pub struct FileMetadata {
 /// 根据 magic bytes（通过 infer crate）和扩展名推断 MIME 类型
 fn detect_mime(path: &Path) -> String {
     // 先尝试通过 magic bytes 检测
-    if let Ok(kind) = infer::get_from_path(path) {
-        if let Some(t) = kind {
-            return t.mime_type().to_string();
-        }
+    if let Ok(Some(t)) = infer::get_from_path(path) {
+        return t.mime_type().to_string();
     }
 
     // 回退到扩展名推断
@@ -246,11 +290,7 @@ fn get_permissions(meta: &fs::Metadata) -> String {
 
 /// 分块读取文件文本内容。在 chunk 边界向后扩展到最近的换行符，确保返回完整行。
 #[tauri::command]
-pub fn read_file_text(
-    path: String,
-    offset: u64,
-    limit: u64,
-) -> Result<FileTextChunk, String> {
+pub fn read_file_text(path: String, offset: u64, limit: u64) -> Result<FileTextChunk, String> {
     let file_path = Path::new(&path);
     let mut file = File::open(file_path).map_err(|e| format!("打开文件失败: {}", e))?;
     let file_size = file
@@ -259,7 +299,11 @@ pub fn read_file_text(
         .len();
 
     // 计算实际读取大小
-    let chunk_size = if limit == 0 { DEFAULT_TEXT_CHUNK_SIZE } else { limit };
+    let chunk_size = if limit == 0 {
+        DEFAULT_TEXT_CHUNK_SIZE
+    } else {
+        limit
+    };
     let actual_offset = offset.min(file_size);
     let max_readable = file_size.saturating_sub(actual_offset);
     let read_size = chunk_size.min(max_readable) as usize;
@@ -278,7 +322,9 @@ pub fn read_file_text(
     file.seek(SeekFrom::Start(actual_offset))
         .map_err(|e| format!("文件定位失败: {}", e))?;
     let mut buf = vec![0u8; read_size];
-    let n = file.read(&mut buf).map_err(|e| format!("读取文件失败: {}", e))?;
+    let n = file
+        .read(&mut buf)
+        .map_err(|e| format!("读取文件失败: {}", e))?;
     buf.truncate(n);
 
     // 如果未到达 EOF，向后扩展到最近的换行符以确保完整行
@@ -305,11 +351,7 @@ pub fn read_file_text(
 
 /// 分块读取文件的十六进制表示，每行 16 字节
 #[tauri::command]
-pub fn read_file_hex(
-    path: String,
-    offset: u64,
-    limit: u64,
-) -> Result<FileHexChunk, String> {
+pub fn read_file_hex(path: String, offset: u64, limit: u64) -> Result<FileHexChunk, String> {
     let file_path = Path::new(&path);
     let mut file = File::open(file_path).map_err(|e| format!("打开文件失败: {}", e))?;
     let file_size = file
@@ -319,7 +361,11 @@ pub fn read_file_hex(
 
     // 将 offset 对齐到 16 字节边界
     let aligned_offset = (offset / HEX_BYTES_PER_LINE as u64) * HEX_BYTES_PER_LINE as u64;
-    let chunk_size = if limit == 0 { DEFAULT_HEX_CHUNK_SIZE } else { limit };
+    let chunk_size = if limit == 0 {
+        DEFAULT_HEX_CHUNK_SIZE
+    } else {
+        limit
+    };
     let actual_offset = aligned_offset.min(file_size);
     let max_readable = file_size.saturating_sub(actual_offset);
     let read_size = chunk_size.min(max_readable) as usize;
@@ -337,7 +383,9 @@ pub fn read_file_hex(
     file.seek(SeekFrom::Start(actual_offset))
         .map_err(|e| format!("文件定位失败: {}", e))?;
     let mut buf = vec![0u8; read_size];
-    let n = file.read(&mut buf).map_err(|e| format!("读取文件失败: {}", e))?;
+    let n = file
+        .read(&mut buf)
+        .map_err(|e| format!("读取文件失败: {}", e))?;
     buf.truncate(n);
 
     // 按 16 字节一行格式化
@@ -348,11 +396,7 @@ pub fn read_file_hex(
         // 十六进制值，8+8 分组（中间多一个空格分隔）
         let hex_parts: Vec<String> = chunk.iter().map(|b| format!("{:02X}", b)).collect();
         let hex = if hex_parts.len() > 8 {
-            format!(
-                "{} {}",
-                hex_parts[..8].join(" "),
-                hex_parts[8..].join(" ")
-            )
+            format!("{} {}", hex_parts[..8].join(" "), hex_parts[8..].join(" "))
         } else {
             hex_parts.join(" ")
         };

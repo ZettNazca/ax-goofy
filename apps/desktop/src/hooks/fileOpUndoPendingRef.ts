@@ -4,7 +4,8 @@
  */
 export type FileOpUndoPendingBeforeStart =
   | { kind: "copy"; sources: string[]; destDir: string }
-  | { kind: "move"; sources: string[]; destDir: string };
+  | { kind: "move"; sources: string[]; destDir: string }
+  | { kind: "delete"; paths: string[] };
 
 export const fileOpUndoPendingBeforeStartRef: {
   current: FileOpUndoPendingBeforeStart | null;

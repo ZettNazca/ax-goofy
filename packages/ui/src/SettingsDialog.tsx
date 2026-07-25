@@ -46,9 +46,19 @@ export interface SettingsTheme {
   colors: Record<string, string>;
 }
 
+/** 启动目录模式（RFC-024） */
+export type SettingsStartupMode = "home" | "last" | "custom";
+
 export interface SettingsDialogProps {
   open: boolean;
   onClose: () => void;
+
+  /** 启动目录（RFC-024） */
+  startupMode: SettingsStartupMode;
+  customStartupPath: string;
+  onStartupModeChange: (mode: SettingsStartupMode) => void;
+  onCustomStartupPathChange: (path: string) => void;
+  onBrowseCustomStartupPath: () => void;
 
   /** 主题相关 */
   activeThemeId: string;
@@ -101,6 +111,7 @@ export interface SettingsDialogProps {
 // ---------------------------------------------------------------------------
 
 /** 设置分类 Tab ID */
+const TAB_GENERAL = "general" as const;
 const TAB_COLUMNS = "columns" as const;
 const TAB_COLORS = "colors" as const;
 const TAB_FONT = "font" as const;
@@ -108,6 +119,7 @@ const TAB_THEME = "theme" as const;
 const TAB_LAYOUT = "layout" as const;
 
 type TabId =
+  | typeof TAB_GENERAL
   | typeof TAB_COLUMNS
   | typeof TAB_COLORS
   | typeof TAB_FONT
@@ -115,6 +127,7 @@ type TabId =
   | typeof TAB_LAYOUT;
 
 const TABS: { id: TabId; label: string }[] = [
+  { id: TAB_GENERAL, label: "常规" },
   { id: TAB_COLUMNS, label: "列配置" },
   { id: TAB_COLORS, label: "颜色规则" },
   { id: TAB_FONT, label: "字体" },
@@ -599,6 +612,68 @@ const ThemePanel: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
+// 子面板：常规（启动目录）
+// ---------------------------------------------------------------------------
+
+const STARTUP_OPTIONS: { value: SettingsStartupMode; label: string; hint: string }[] = [
+  { value: "home", label: "用户主目录 (~)", hint: "空标签时打开家目录" },
+  { value: "last", label: "上次会话路径", hint: "空标签时尝试恢复上次目录" },
+  { value: "custom", label: "自定义路径", hint: "空标签时打开下方指定目录" },
+];
+
+const GeneralPanel: React.FC<{
+  startupMode: SettingsStartupMode;
+  customStartupPath: string;
+  onStartupModeChange: (mode: SettingsStartupMode) => void;
+  onCustomStartupPathChange: (path: string) => void;
+  onBrowseCustomStartupPath: () => void;
+}> = (props) => (
+  <div className="space-y-4">
+    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+      启动时打开目录（仅当活动标签路径为空时生效）
+    </label>
+    <div className="space-y-2">
+      {STARTUP_OPTIONS.map((opt) => (
+        <label
+          key={opt.value}
+          className="flex items-start gap-3 px-3 py-2 rounded hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer"
+        >
+          <input
+            type="radio"
+            name="startup-mode"
+            checked={props.startupMode === opt.value}
+            onChange={() => props.onStartupModeChange(opt.value)}
+            className="mt-1"
+          />
+          <span>
+            <span className="block text-sm text-gray-800 dark:text-gray-200">{opt.label}</span>
+            <span className="block text-xs text-gray-500 dark:text-gray-400">{opt.hint}</span>
+          </span>
+        </label>
+      ))}
+    </div>
+    {props.startupMode === "custom" && (
+      <div className="flex gap-2 items-center">
+        <input
+          type="text"
+          value={props.customStartupPath}
+          onChange={(e) => props.onCustomStartupPathChange(e.target.value)}
+          placeholder="/path/to/folder"
+          className="flex-1 px-3 py-2 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100"
+        />
+        <button
+          type="button"
+          onClick={props.onBrowseCustomStartupPath}
+          className="px-3 py-2 text-sm rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
+        >
+          浏览…
+        </button>
+      </div>
+    )}
+  </div>
+);
+
+// ---------------------------------------------------------------------------
 // 子面板：布局
 // ---------------------------------------------------------------------------
 
@@ -697,6 +772,15 @@ const SettingsDialog: React.FC<SettingsDialogProps> = (props) => {
 
           {/* 右侧内容面板 */}
           <div className="flex-1 p-5 overflow-y-auto">
+            {activeTab === TAB_GENERAL && (
+              <GeneralPanel
+                startupMode={props.startupMode}
+                customStartupPath={props.customStartupPath}
+                onStartupModeChange={props.onStartupModeChange}
+                onCustomStartupPathChange={props.onCustomStartupPathChange}
+                onBrowseCustomStartupPath={props.onBrowseCustomStartupPath}
+              />
+            )}
             {activeTab === TAB_COLUMNS && (
               <ColumnsPanel
                 activePresetId={props.activePresetId}

@@ -25,6 +25,7 @@
 | `pnpm --filter @explorasa/desktop run agent:debug health` | 探测 Vite `http://localhost:1422` |
 | `pnpm --filter @explorasa/desktop run agent:debug rust-test` | Rust `cargo test` |
 | `pnpm --filter @explorasa/desktop run agent:debug e2e-smoke` | Playwright 冒烟（自动起 Vite） |
+| `pnpm --filter @explorasa/desktop run e2e:tauri` | RFC-023：Rust 文件操作回归 + Playwright parity |
 | `RUST_BACKTRACE=1 pnpm desktop` | 完整 Tauri 壳 + 栈追踪（Shell 后台） |
 
 前端 UI：后台 `pnpm --filter @explorasa/desktop dev` → Playwright / Chrome DevTools MCP 打开 dev URL。  
@@ -33,7 +34,7 @@
 ## RFC 工作流 Skill
 
 - **管理 / 接话（优先）**：`.cursor/skills/explorasa-rfc-management/SKILL.md`  
-  - 用户意图 → 动作顺序；**进度以 `.spec/ROADMAP.md` 为唯一权威**；规格在 `.spec/rfc/NNN-*.md`；`TASK_TRACKING` 冲刺台账。
+  - 用户意图 → 动作顺序；**进度以 `.spec/ROADMAP.md` 为唯一权威**；进行中规格在 `.spec/rfc/NNN-*.md`，**已结案**在 `.spec/rfc/completed/`；`TASK_TRACKING` 冲刺台账。
 - **规范细则**：`.cursor/skills/explorasa-rfc-workflow/SKILL.md`  
   1. **新建 / 更新 RFC**（`docs/rfc/NNN-*.md`，与 **`ROADMAP.md`** 编号/阶段一致；细则见 **`explorasa-rfc-workflow`** 正文）
   2. **何时更新 `ROADMAP.md`**：开工、完工、取消、新增 RFC 时同步进度表

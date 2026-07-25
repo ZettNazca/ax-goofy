@@ -138,8 +138,7 @@ pub async fn validate_bookmark_path(path: String) -> Result<bool, String> {
 /// 将书签数据导出到用户指定的文件路径
 #[tauri::command]
 pub async fn export_bookmarks(data: BookmarksData, dest: String) -> Result<(), String> {
-    let json =
-        serde_json::to_string_pretty(&data).map_err(|e| format!("序列化书签失败: {}", e))?;
+    let json = serde_json::to_string_pretty(&data).map_err(|e| format!("序列化书签失败: {}", e))?;
     fs::write(&dest, json)
         .await
         .map_err(|e| format!("导出书签失败: {}", e))?;

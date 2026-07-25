@@ -30,7 +30,7 @@ describe("conflictDialogUtils", () => {
 
   it("buildConflictSummary 时间与大小组合", () => {
     const labels = (a: number, b: number, sz1: number, sz2: number) =>
-      buildConflictSummary(a, b, sz1, sz2).map((x) => x.label);
+      buildConflictSummary(a, b, sz1, sz2).map((x: { label: string }) => x.label);
 
     expect(labels(10, 5, 1, 2)).toEqual([
       CONFLICT_COPY_SOURCE_NEWER,

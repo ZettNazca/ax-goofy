@@ -46,7 +46,7 @@ const config: PlaywrightTestConfig = {
     },
 
     webServer: {
-        command: "pnpm run dev",
+        command: "VITE_E2E_MOCK=true pnpm run dev",
         url: E2E_BASE_URL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

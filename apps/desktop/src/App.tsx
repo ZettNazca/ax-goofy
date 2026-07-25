@@ -7,6 +7,7 @@ import {
   ConflictDialog,
   SearchDialog,
   CommandBar,
+  UserCommandsPanel,
   BookmarkDialog,
   BookmarkBar,
   FileViewer,
@@ -34,6 +35,7 @@ import {
 } from "./api/search-bridge";
 import { useFileOps } from "./hooks/useFileOps";
 import { useCommandBar } from "./hooks/useCommandBar";
+import { useUserCommands } from "./hooks/useUserCommands";
 import { useTabPersistence } from "./hooks/useTabPersistence";
 import {
   setSearchDialogOpen,
@@ -96,6 +98,8 @@ import {
   getActiveTheme,
   getAllThemes,
   getAllPresets,
+  setStartupMode,
+  setCustomStartupPath,
 } from "./app/configSlice";
 import {
   compareDirectories,
@@ -125,7 +129,17 @@ import {
   setRemoteError,
 } from "./app/remoteSlice";
 import { connectRemote } from "./api/remote-bridge";
-import { effectiveDir } from "./utils/effectiveDir";
+import {
+  effectiveDir,
+  getLastSessionPath,
+  resolveBootstrapPath,
+} from "@explorasa/file-ops";
+import { loadPersistedTabs } from "./app/tabPersistence";
+import { triggerFilePaneCommand } from "./app/filePaneCommandBridge";
+import { applyMenuAction } from "./app/menuActions";
+import { useNativeDialogs } from "./hooks/useNativeDialogs";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { openDirectoryDialog } from "./api/dialog-bridge";
 
 const ACTIVE_OP_TYPE_LABEL: Record<string, string> = {
   copy: "复制",
@@ -147,6 +161,7 @@ const App: React.FC = () => {
   } = useFileOps({ subscribeFileOpEvents: true });
 
   const cmdBar = useCommandBar();
+  const userCmds = useUserCommands();
 
   // 标签持久化
   useTabPersistence();
@@ -165,6 +180,7 @@ const App: React.FC = () => {
 
   /** 用户主目录：对话框/同步在「尚无活动路径」时默认用 ~，而非根 `/` */
   const [homeDir, setHomeDir] = useState<string | null>(null);
+  const bootstrappedRef = useRef(false);
 
   // 文件查看器状态
   const viewerState = useAppSelector((state) => state.viewer);
@@ -175,6 +191,40 @@ const App: React.FC = () => {
   // 目录同步状态
   const syncState = useAppSelector((state) => state.sync);
   const pane1Path = useAppSelector((state) => selectActiveTabPath(state, 1));
+
+  const { handleOpenFolder, handleSaveAs } = useNativeDialogs({
+    focusedPaneIndex,
+    homeDir,
+    pane0Path,
+    pane1Path,
+  });
+
+  const handleMenuAction = useCallback(
+    (action: string) => {
+      applyMenuAction(action, focusedPaneIndex, {
+        onNewTab: () => dispatch(addTab({ paneIndex: focusedPaneIndex })),
+        onOpen: () => void handleOpenFolder(),
+        onSave: () => void handleSaveAs(),
+        onReload: () => window.location.reload(),
+        onToggleFullscreen: () => {
+          void (async () => {
+            try {
+              const win = getCurrentWindow();
+              await win.setFullscreen(!(await win.isFullscreen()));
+            } catch (err) {
+              console.error("切换全屏失败:", err);
+            }
+          })();
+        },
+        onOpenSettings: () => dispatch(setSettingsOpen(true)),
+        onRemoteConnect: () => dispatch(setConnectDialogOpen(true)),
+        onCreateDir: (pane) => triggerFilePaneCommand(pane, "create-dir"),
+        onDelete: (pane, useTrash) =>
+          triggerFilePaneCommand(pane, "delete", { useTrash }),
+      });
+    },
+    [dispatch, focusedPaneIndex, handleOpenFolder, handleSaveAs]
+  );
 
   // 远程连接状态
   const remoteState = useAppSelector((state) => state.remote);
@@ -187,6 +237,19 @@ const App: React.FC = () => {
 
   const pane0FallbackPath = effectiveDir(pane0Path, homeDir);
   const pane1FallbackPath = effectiveDir(pane1Path, homeDir);
+
+  const handleBrowseCustomStartupPath = useCallback(async () => {
+    const selected = await openDirectoryDialog({
+      defaultPath: effectiveDir(
+        configState.startup.customPath || pane0FallbackPath,
+        homeDir
+      ),
+      title: "选择启动目录",
+    });
+    if (selected) {
+      dispatch(setCustomStartupPath(selected));
+    }
+  }, [configState.startup.customPath, dispatch, homeDir, pane0FallbackPath]);
 
   // debounced 自动保存配置（isDirty 变化后 1 秒保存）
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -202,53 +265,45 @@ const App: React.FC = () => {
     };
   }, [configState.isDirty, configState.isLoaded, dispatch]);
 
-  // 初始化：在标签持久化 restore 之后，为两窗格活动标签拉取目录；路径为空时用用户主目录（~）
+  // 初始化：restore 后按启动偏好 + 活动标签路径加载两窗格
   useEffect(() => {
-    const bootstrapPanes = (homeOrFallback: string) => {
-      const st = store.getState();
-      const left = selectActiveTabPath(st, 0).trim() || homeOrFallback;
-      const right = selectActiveTabPath(st, 1).trim() || homeOrFallback;
-      dispatch(fetchDirectoryForTab({ paneIndex: 0, path: left }));
-      dispatch(fetchDirectoryForTab({ paneIndex: 1, path: right }));
-    };
-
-    getHomeDir()
-      .then((h) => {
-        setHomeDir(h);
-        bootstrapPanes(h);
-      })
-      .catch(() => {
-        bootstrapPanes("/");
-      });
-
     dispatch(fetchBookmarks());
     dispatch(loadAppConfig());
 
-    const unlistenPromise = onMenuAction((action: string) => {
-      switch (action) {
-        case "new-tab":
-          dispatch(addTab({ paneIndex: focusedPaneIndex }));
-          break;
-        case "reload":
-          window.location.reload();
-          break;
-        case "toggle-fullscreen":
-          break;
-        case "open-settings":
-          dispatch(setSettingsOpen(true));
-          break;
-        case "remote-connect":
-          dispatch(setConnectDialogOpen(true));
-          break;
-        default:
-          break;
-      }
-    });
+    getHomeDir()
+      .then((h) => setHomeDir(h))
+      .catch(() => setHomeDir("/"));
+
+    const unlistenPromise = onMenuAction(handleMenuAction);
 
     return () => {
       unlistenPromise.then((unlisten) => unlisten());
     };
-  }, [dispatch]);
+  }, [dispatch, handleMenuAction]);
+
+  // 配置与主目录就绪后一次性 bootstrap（尊重 RFC-002 已恢复路径）
+  useEffect(() => {
+    if (bootstrappedRef.current) return;
+    if (!configState.isLoaded || homeDir === null) return;
+
+    bootstrappedRef.current = true;
+    const lastSessionPath = getLastSessionPath(loadPersistedTabs());
+    const { mode, customPath } = configState.startup;
+    const st = store.getState();
+
+    const bootstrapOpts = {
+      homeDir,
+      startupMode: mode,
+      customStartupPath: customPath,
+      lastSessionPath,
+    };
+
+    const left = resolveBootstrapPath(selectActiveTabPath(st, 0), bootstrapOpts);
+    const right = resolveBootstrapPath(selectActiveTabPath(st, 1), bootstrapOpts);
+
+    dispatch(fetchDirectoryForTab({ paneIndex: 0, path: left }));
+    dispatch(fetchDirectoryForTab({ paneIndex: 1, path: right }));
+  }, [configState.isLoaded, configState.startup, homeDir, dispatch]);
 
   // 监听搜索进度事件
   useEffect(() => {
@@ -588,6 +643,14 @@ const App: React.FC = () => {
           </div>
         </div>
 
+        {/* 用户命令条（RFC-023；与交互式 CommandBar 独立） */}
+        <UserCommandsPanel
+          commands={userCmds.commands}
+          isRunning={userCmds.isRunning}
+          onRun={userCmds.runSavedCommand}
+          onSaveCommands={userCmds.persistCommands}
+        />
+
         {/* 命令行栏（可通过布局配置隐藏） */}
         {configState.layout.showCommandBar && (
           <CommandBar
@@ -778,6 +841,11 @@ const App: React.FC = () => {
       <SettingsDialog
         open={configState.isSettingsOpen}
         onClose={() => dispatch(setSettingsOpen(false))}
+        startupMode={configState.startup.mode}
+        customStartupPath={configState.startup.customPath}
+        onStartupModeChange={(mode) => dispatch(setStartupMode(mode))}
+        onCustomStartupPathChange={(path) => dispatch(setCustomStartupPath(path))}
+        onBrowseCustomStartupPath={() => void handleBrowseCustomStartupPath()}
         activeThemeId={configState.theme.activeThemeId}
         themes={allThemes as SettingsTheme[]}
         onThemeChange={(id) => dispatch(setActiveTheme(id))}

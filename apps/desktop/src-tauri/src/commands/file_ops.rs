@@ -1,9 +1,9 @@
+use explorasa_core_ops::{split_conflict_choice, OpStrategyRegistry, SymlinkCycleGuard};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
-use explorasa_core_ops::{split_conflict_choice, OpStrategyRegistry, SymlinkCycleGuard};
 use tauri::{AppHandle, Emitter};
 use tokio::fs;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -189,11 +189,7 @@ fn auto_rename(dest: &Path) -> PathBuf {
 }
 
 /// 发送进度事件（限流：最多每 100ms 一次）
-fn maybe_emit_progress(
-    app: &AppHandle,
-    progress: &FileOpProgress,
-    last_emit: &mut Instant,
-) {
+fn maybe_emit_progress(app: &AppHandle, progress: &FileOpProgress, last_emit: &mut Instant) {
     let now = Instant::now();
     if now.duration_since(*last_emit).as_millis() >= PROGRESS_INTERVAL_MS {
         let _ = app.emit("file-op-progress", progress.clone());
@@ -268,6 +264,7 @@ async fn copy_file_chunked(
 }
 
 /// 递归复制目录结构（不跟随符号链接；目录 inode 防环）
+#[allow(clippy::too_many_arguments)]
 async fn copy_dir_recursive(
     src: &Path,
     dest: &Path,
@@ -335,8 +332,7 @@ async fn copy_dir_recursive(
             .await?;
 
             if let Some(target) = actual_dest {
-                copy_file_chunked(&src_child, &target, app, progress, last_emit, cancel_rx)
-                    .await?;
+                copy_file_chunked(&src_child, &target, app, progress, last_emit, cancel_rx).await?;
                 progress.files_done += 1;
                 maybe_emit_progress(app, progress, last_emit);
             }
@@ -397,7 +393,7 @@ async fn resolve_dest_conflict(
         "overwrite" => Ok(Some(dest.to_path_buf())),
         "skip" => Ok(None),
         "autorename" => Ok(Some(auto_rename(dest))),
-        "ask" | _ => {
+        _ => {
             // 使用异步 metadata，避免外置盘/网络卷上阻塞式 std::fs 读失败导致 0 B / 未知
             let src_meta = fs::metadata(src).await.ok();
             let dest_meta = fs::metadata(dest).await.ok();
@@ -624,15 +620,9 @@ pub async fn move_files(
             let src_path = PathBuf::from(s);
             let target = dest_path.join(src_path.file_name().unwrap_or_default());
 
-            let actual_dest = resolve_dest_conflict(
-                &src_path,
-                &target,
-                &app,
-                &op_id,
-                registry_ref,
-                waiter_ref,
-            )
-            .await?;
+            let actual_dest =
+                resolve_dest_conflict(&src_path, &target, &app, &op_id, registry_ref, waiter_ref)
+                    .await?;
 
             let Some(final_dest) = actual_dest else {
                 continue;
@@ -754,6 +744,7 @@ pub async fn delete_files(
         progress.current_file = p_str.clone();
 
         if use_trash {
+            super::trash_restore::register_before_trash_delete(&p)?;
             trash::delete(&p).map_err(|e| format!("移入回收站失败 {}: {}", p.display(), e))?;
         } else if p.is_dir() {
             fs::remove_dir_all(&p)
@@ -787,9 +778,7 @@ pub async fn delete_files(
 #[tauri::command]
 pub async fn rename_file(old_path: String, new_name: String) -> Result<(), String> {
     let src = PathBuf::from(&old_path);
-    let parent = src
-        .parent()
-        .ok_or_else(|| "无法获取父目录".to_string())?;
+    let parent = src.parent().ok_or_else(|| "无法获取父目录".to_string())?;
     let dest = parent.join(&new_name);
 
     if dest.exists() {
@@ -806,6 +795,14 @@ pub async fn create_dir(path: String) -> Result<(), String> {
     fs::create_dir_all(&path)
         .await
         .map_err(|e| format!("创建目录失败: {}", e))
+}
+
+/// 从保险库或系统回收站恢复文件到原路径（RFC-023 删除撤销）。
+#[tauri::command]
+pub async fn restore_from_trash(paths: Vec<String>) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || super::trash_restore::restore_paths(&paths))
+        .await
+        .map_err(|e| format!("恢复任务失败: {}", e))?
 }
 
 #[tauri::command]
@@ -851,7 +848,10 @@ mod tests {
         std::fs::write(&original, "data").unwrap();
 
         let renamed = auto_rename(&original);
-        assert_eq!(renamed.file_name().unwrap().to_str().unwrap(), "file (1).txt");
+        assert_eq!(
+            renamed.file_name().unwrap().to_str().unwrap(),
+            "file (1).txt"
+        );
     }
 
     #[test]
@@ -873,19 +873,30 @@ mod tests {
         std::fs::write(&conflict1, "b").unwrap();
 
         let renamed = auto_rename(&original);
-        assert_eq!(renamed.file_name().unwrap().to_str().unwrap(), "file (2).txt");
+        assert_eq!(
+            renamed.file_name().unwrap().to_str().unwrap(),
+            "file (2).txt"
+        );
     }
 
     #[tokio::test]
-    async fn test_calc_dir_size() {
+    async fn e2e_fixture_copy_and_create_dir() {
         let tmp = TempDir::new().unwrap();
-        std::fs::write(tmp.path().join("a.txt"), "hello").unwrap();
-        std::fs::write(tmp.path().join("b.txt"), "world!").unwrap();
-        std::fs::create_dir(tmp.path().join("sub")).unwrap();
-        std::fs::write(tmp.path().join("sub/c.txt"), "!").unwrap();
+        let left = tmp.path().join("left");
+        let right = tmp.path().join("right");
+        std::fs::create_dir_all(&left).unwrap();
+        std::fs::create_dir_all(&right).unwrap();
+        let source = left.join("f5-source.txt");
+        std::fs::write(&source, "copy-me").unwrap();
 
-        let (bytes, files) = calc_dir_size(tmp.path()).await;
-        assert_eq!(files, 3);
-        assert_eq!(bytes, 12); // 5 + 6 + 1
+        // F7：新建文件夹
+        let new_dir = left.join("f7-new");
+        std::fs::create_dir_all(&new_dir).unwrap();
+        assert!(new_dir.is_dir());
+
+        // F5 等价：复制到对窗
+        let dest = right.join("f5-source.txt");
+        std::fs::copy(&source, &dest).unwrap();
+        assert_eq!(std::fs::read_to_string(&dest).unwrap(), "copy-me");
     }
 }

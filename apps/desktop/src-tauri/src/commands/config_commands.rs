@@ -45,8 +45,7 @@ pub async fn load_config(app: AppHandle) -> Result<Value, String> {
 pub async fn save_config(app: AppHandle, config: Value) -> Result<(), String> {
     let config_path = resolve_config_path(&app).await?;
 
-    let json = serde_json::to_string_pretty(&config)
-        .map_err(|e| format!("序列化配置失败: {e}"))?;
+    let json = serde_json::to_string_pretty(&config).map_err(|e| format!("序列化配置失败: {e}"))?;
 
     tokio::fs::write(&config_path, json)
         .await

@@ -30,6 +30,15 @@ export {
 export type { ConflictSummaryChip } from "./conflictDialogUtils";
 export { default as CreateDirDialog } from "./CreateDirDialog";
 export type { CreateDirDialogProps } from "./CreateDirDialog";
+export { default as DeleteConfirmDialog } from "./DeleteConfirmDialog";
+export type {
+  DeleteConfirmDialogProps,
+  DeleteConfirmChoice,
+} from "./DeleteConfirmDialog";
+export {
+  DELETE_TO_TRASH,
+  DELETE_PERMANENT,
+} from "./DeleteConfirmDialog";
 export { default as SearchDialog } from "./SearchDialog";
 export type { SearchDialogProps, SearchDialogOptions, SearchResultItem } from "./SearchDialog";
 
@@ -38,6 +47,9 @@ export type { TabBarProps, TabInfo, TabContextAction } from "./TabBar";
 
 export { default as CommandBar } from "./CommandBar";
 export type { CommandBarProps, OutputLine } from "./CommandBar";
+
+export { default as UserCommandsPanel } from "./UserCommandsPanel";
+export type { UserCommandsPanelProps, UserCommandItem } from "./UserCommandsPanel";
 
 export { default as BookmarkDialog } from "./BookmarkDialog";
 export type {

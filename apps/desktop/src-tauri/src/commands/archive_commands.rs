@@ -73,11 +73,7 @@ fn detect_format(path: &Path) -> Result<ArchiveFormat, String> {
 /// 从归档内完整路径中提取最后一级名称
 fn entry_display_name(full_path: &str) -> String {
     let trimmed = full_path.trim_end_matches('/');
-    trimmed
-        .rsplit('/')
-        .next()
-        .unwrap_or(trimmed)
-        .to_string()
+    trimmed.rsplit('/').next().unwrap_or(trimmed).to_string()
 }
 
 /// 判断给定条目是否属于指定内部子目录（仅一级子条目）
@@ -107,8 +103,7 @@ fn is_direct_child(entry_path: &str, inner_dir: &str) -> bool {
 fn list_zip(archive_path: &Path, inner_dir: &str) -> Result<Vec<ArchiveEntry>, String> {
     let file = File::open(archive_path)
         .map_err(|e| format!("无法打开归档 {}: {}", archive_path.display(), e))?;
-    let mut archive =
-        zip::ZipArchive::new(file).map_err(|e| format!("解析 ZIP 失败: {}", e))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("解析 ZIP 失败: {}", e))?;
 
     let mut entries = Vec::new();
     let mut seen_dirs: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -174,7 +169,11 @@ fn list_zip(archive_path: &Path, inner_dir: &str) -> Result<Vec<ArchiveEntry>, S
         }
     }
 
-    entries.sort_by(|a, b| b.is_directory.cmp(&a.is_directory).then(a.name.cmp(&b.name)));
+    entries.sort_by(|a, b| {
+        b.is_directory
+            .cmp(&a.is_directory)
+            .then(a.name.cmp(&b.name))
+    });
     Ok(entries)
 }
 
@@ -184,10 +183,8 @@ fn extract_zip(
     dest: &Path,
     entries: &Option<Vec<String>>,
 ) -> Result<(), String> {
-    let file = File::open(archive_path)
-        .map_err(|e| format!("无法打开归档: {}", e))?;
-    let mut archive =
-        zip::ZipArchive::new(file).map_err(|e| format!("解析 ZIP 失败: {}", e))?;
+    let file = File::open(archive_path).map_err(|e| format!("无法打开归档: {}", e))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("解析 ZIP 失败: {}", e))?;
 
     for i in 0..archive.len() {
         let mut entry = archive
@@ -214,13 +211,11 @@ fn extract_zip(
                 .map_err(|e| format!("创建目录失败 {}: {}", out_path.display(), e))?;
         } else {
             if let Some(parent) = out_path.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("创建父目录失败: {}", e))?;
+                std::fs::create_dir_all(parent).map_err(|e| format!("创建父目录失败: {}", e))?;
             }
             let mut out_file = File::create(&out_path)
                 .map_err(|e| format!("创建文件失败 {}: {}", out_path.display(), e))?;
-            std::io::copy(&mut entry, &mut out_file)
-                .map_err(|e| format!("写入文件失败: {}", e))?;
+            std::io::copy(&mut entry, &mut out_file).map_err(|e| format!("写入文件失败: {}", e))?;
         }
     }
 
@@ -229,8 +224,7 @@ fn extract_zip(
 
 /// 创建 ZIP 归档
 fn create_zip(sources: &[String], archive_path: &Path) -> Result<(), String> {
-    let file = File::create(archive_path)
-        .map_err(|e| format!("创建归档文件失败: {}", e))?;
+    let file = File::create(archive_path).map_err(|e| format!("创建归档文件失败: {}", e))?;
     let mut zip_writer = zip::ZipWriter::new(file);
 
     let options = zip::write::SimpleFileOptions::default()
@@ -304,8 +298,7 @@ fn add_file_to_zip_with_name<W: Write + std::io::Seek>(
         .start_file(archive_name, options)
         .map_err(|e| format!("开始文件写入失败: {}", e))?;
 
-    let mut f = File::open(file)
-        .map_err(|e| format!("无法读取 {}: {}", file.display(), e))?;
+    let mut f = File::open(file).map_err(|e| format!("无法读取 {}: {}", file.display(), e))?;
     let mut buf = Vec::new();
     f.read_to_end(&mut buf)
         .map_err(|e| format!("读取文件失败: {}", e))?;
@@ -347,10 +340,7 @@ fn list_tar(archive_path: &Path, inner_dir: &str) -> Result<Vec<ArchiveEntry>, S
             .to_string_lossy()
             .to_string();
         // 去除 ./ 前缀
-        let clean_path = raw_path
-            .strip_prefix("./")
-            .unwrap_or(&raw_path)
-            .to_string();
+        let clean_path = raw_path.strip_prefix("./").unwrap_or(&raw_path).to_string();
 
         if clean_path.is_empty() {
             continue;
@@ -403,7 +393,11 @@ fn list_tar(archive_path: &Path, inner_dir: &str) -> Result<Vec<ArchiveEntry>, S
         }
     }
 
-    entries.sort_by(|a, b| b.is_directory.cmp(&a.is_directory).then(a.name.cmp(&b.name)));
+    entries.sort_by(|a, b| {
+        b.is_directory
+            .cmp(&a.is_directory)
+            .then(a.name.cmp(&b.name))
+    });
     Ok(entries)
 }
 
@@ -413,8 +407,7 @@ fn extract_tar(
     dest: &Path,
     entries: &Option<Vec<String>>,
 ) -> Result<(), String> {
-    let file = File::open(archive_path)
-        .map_err(|e| format!("无法打开归档: {}", e))?;
+    let file = File::open(archive_path).map_err(|e| format!("无法打开归档: {}", e))?;
 
     let format = detect_format(archive_path)?;
     let reader: Box<dyn Read> = match format {
@@ -432,23 +425,18 @@ fn extract_tar(
                 .map_err(|e| format!("读取 TAR 条目失败: {}", e))?;
 
             for tar_entry in tar_entries {
-                let mut tar_entry =
-                    tar_entry.map_err(|e| format!("TAR 条目错误: {}", e))?;
+                let mut tar_entry = tar_entry.map_err(|e| format!("TAR 条目错误: {}", e))?;
                 let raw_path = tar_entry
                     .path()
                     .map_err(|e| format!("TAR 路径错误: {}", e))?
                     .to_string_lossy()
                     .to_string();
-                let clean_path = raw_path
-                    .strip_prefix("./")
-                    .unwrap_or(&raw_path)
-                    .to_string();
+                let clean_path = raw_path.strip_prefix("./").unwrap_or(&raw_path).to_string();
                 let trimmed = clean_path.trim_end_matches('/');
 
                 let matches = selected.iter().any(|s| {
                     let s_trimmed = s.trim_end_matches('/');
-                    trimmed == s_trimmed
-                        || trimmed.starts_with(&format!("{}/", s_trimmed))
+                    trimmed == s_trimmed || trimmed.starts_with(&format!("{}/", s_trimmed))
                 });
 
                 if matches {
@@ -470,8 +458,7 @@ fn extract_tar(
 
 /// 创建 TAR.GZ 归档
 fn create_tar_gz(sources: &[String], archive_path: &Path) -> Result<(), String> {
-    let file = File::create(archive_path)
-        .map_err(|e| format!("创建归档文件失败: {}", e))?;
+    let file = File::create(archive_path).map_err(|e| format!("创建归档文件失败: {}", e))?;
     let gz_encoder = GzEncoder::new(file, Compression::default());
     let mut tar_builder = tar::Builder::new(gz_encoder);
 
@@ -507,8 +494,7 @@ fn create_tar_gz(sources: &[String], archive_path: &Path) -> Result<(), String> 
 
 /// 创建纯 TAR 归档
 fn create_tar(sources: &[String], archive_path: &Path) -> Result<(), String> {
-    let file = File::create(archive_path)
-        .map_err(|e| format!("创建归档文件失败: {}", e))?;
+    let file = File::create(archive_path).map_err(|e| format!("创建归档文件失败: {}", e))?;
     let mut tar_builder = tar::Builder::new(file);
 
     for source in sources {
@@ -575,8 +561,7 @@ pub fn extract_archive(
         return Err(format!("归档文件不存在: {}", archive_path));
     }
 
-    std::fs::create_dir_all(dest_path)
-        .map_err(|e| format!("创建目标目录失败: {}", e))?;
+    std::fs::create_dir_all(dest_path).map_err(|e| format!("创建目标目录失败: {}", e))?;
 
     let format = detect_format(path)?;
 
@@ -602,8 +587,7 @@ pub fn compress_files(
 
     // 确保目标目录存在
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("创建目标目录失败: {}", e))?;
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建目标目录失败: {}", e))?;
     }
 
     match format.to_lowercase().as_str() {
@@ -738,12 +722,7 @@ mod tests {
         ];
 
         create_zip(&sources, &archive).unwrap();
-        extract_zip(
-            &archive,
-            &extract_dir,
-            &Some(vec!["hello.txt".to_string()]),
-        )
-        .unwrap();
+        extract_zip(&archive, &extract_dir, &Some(vec!["hello.txt".to_string()])).unwrap();
 
         assert!(extract_dir.join("hello.txt").exists());
         assert!(!extract_dir.join("data.csv").exists());
@@ -776,9 +755,7 @@ mod tests {
 
         let archive = tmp.path().join("test.tar.gz");
         let extract_dir = tmp.path().join("extracted");
-        let sources = vec![
-            tmp.path().join("hello.txt").to_string_lossy().to_string(),
-        ];
+        let sources = vec![tmp.path().join("hello.txt").to_string_lossy().to_string()];
 
         create_tar_gz(&sources, &archive).unwrap();
         extract_tar(&archive, &extract_dir, &None).unwrap();
@@ -792,9 +769,7 @@ mod tests {
         setup_test_files(&tmp);
 
         let archive = tmp.path().join("test.tar");
-        let sources = vec![
-            tmp.path().join("hello.txt").to_string_lossy().to_string(),
-        ];
+        let sources = vec![tmp.path().join("hello.txt").to_string_lossy().to_string()];
 
         create_tar(&sources, &archive).unwrap();
         assert!(archive.exists());
@@ -810,9 +785,7 @@ mod tests {
         setup_test_files(&tmp);
 
         let archive = tmp.path().join("output.zip");
-        let sources = vec![
-            tmp.path().join("hello.txt").to_string_lossy().to_string(),
-        ];
+        let sources = vec![tmp.path().join("hello.txt").to_string_lossy().to_string()];
 
         compress_files(
             sources,
@@ -832,11 +805,7 @@ mod tests {
 
     #[test]
     fn test_compress_files_empty_sources() {
-        let result = compress_files(
-            vec![],
-            "/tmp/test.zip".to_string(),
-            "zip".to_string(),
-        );
+        let result = compress_files(vec![], "/tmp/test.zip".to_string(), "zip".to_string());
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("未指定"));
     }
@@ -847,15 +816,15 @@ mod tests {
         setup_test_files(&tmp);
 
         let archive = tmp.path().join("test.zip");
-        let sources = vec![
-            tmp.path().join("subdir").to_string_lossy().to_string(),
-        ];
+        let sources = vec![tmp.path().join("subdir").to_string_lossy().to_string()];
 
         create_zip(&sources, &archive).unwrap();
 
         // 列出根目录
         let root_entries = list_zip(&archive, "").unwrap();
-        let has_subdir = root_entries.iter().any(|e| e.name == "subdir" && e.is_directory);
+        let has_subdir = root_entries
+            .iter()
+            .any(|e| e.name == "subdir" && e.is_directory);
         assert!(has_subdir, "根目录应包含 subdir");
 
         // 列出 subdir 内容

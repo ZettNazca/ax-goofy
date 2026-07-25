@@ -23,6 +23,7 @@ const COMMANDS = {
     "rust-test": cmdRustTest,
     jest: cmdJest,
     "e2e-smoke": cmdE2eSmoke,
+    "e2e-file-ops": cmdE2eFileOps,
     vite: cmdVite,
 };
 
@@ -35,7 +36,8 @@ if (!cmd || !COMMANDS[cmd]) {
             `  vite       — foreground Vite (agent backgrounds via Shell block_until_ms:0)\n` +
             `  rust-test  — cargo test (optional: filter arg)\n` +
             `  jest       — Jest unit tests (optional: pattern arg)\n` +
-            `  e2e-smoke  — Playwright smoke (starts Vite via playwright webServer)`,
+            `  e2e-smoke  — Playwright smoke (starts Vite via playwright webServer)\n` +
+            `  e2e-file-ops — F7/F8 + menu-command bridge (VITE_E2E_MOCK)`,
     );
     process.exit(cmd ? 1 : 0);
 }
@@ -92,6 +94,15 @@ async function cmdE2eSmoke() {
         ["exec", "playwright", "test", "e2e/smoke.spec.ts"],
         DESKTOP_ROOT,
         { E2E_TEST: "1" },
+    );
+}
+
+async function cmdE2eFileOps() {
+    await run(
+        "pnpm",
+        ["exec", "playwright", "test", "e2e/file-ops-keyboard.spec.ts", "e2e/file-pane-menu-command.spec.ts", "e2e/file-pane-toolbar.spec.ts", "e2e/menu-actions.spec.ts"],
+        DESKTOP_ROOT,
+        { E2E_TEST: "1", CI: "1" },
     );
 }
 

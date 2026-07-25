@@ -253,6 +253,26 @@ describe("fileOpsSlice", () => {
     expect(state.pendingUndoByOpId[opId]).toBeUndefined();
   });
 
+  it("registerFileOpUndoMeta(delete) + 成功完成 入撤销栈", () => {
+    let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "delete" }));
+    state = fileOpsReducer(
+      state,
+      registerFileOpUndoMeta({
+        opId,
+        kind: "delete",
+        paths: ["/tmp/gone.txt"],
+      }),
+    );
+    state = fileOpsReducer(
+      state,
+      completeOperation({ opId, success: true, filesProcessed: 1 }),
+    );
+    expect(state.fileOpUndoStack[0]).toEqual({
+      kind: "delete",
+      paths: ["/tmp/gone.txt"],
+    });
+  });
+
   it("popFileOpUndo 移除栈顶", () => {
     let state = fileOpsReducer(undefined, startOperation({ id: opId, type: "move" }));
     state = fileOpsReducer(

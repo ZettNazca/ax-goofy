@@ -21,7 +21,11 @@
 
     "baseUrl": "./",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@explorasa/file-ops": ["../../packages/file-ops/src/index.ts"],
+      "@explorasa/file-ops/*": ["../../packages/file-ops/src/*"],
+      "@explorasa/ui": ["../../packages/ui/src/index.ts"],
+      "@explorasa/ui/src/*": ["../../packages/ui/src/*"]
     }
   },
   "include": ["src"],

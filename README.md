@@ -57,7 +57,7 @@ pnpm desktop:build    # tauri build 打桌面安装包
 
 - **单元 / 组件（Jest）**：`pnpm --filter @explorasa/desktop test`（或根目录 `pnpm test` 经 Turborepo 汇总）。
 - **E2E（Playwright，Web 夹具）**：`pnpm --filter @explorasa/desktop e2e`（`apps/desktop/e2e/`，需已 `pnpm install` 且浏览器已安装）。
-- **完整 Tauri 壳自动化**：建议采用官方 **WebDriver / tauri-driver** 驱动真实 WebView；本仓库 **尚未** 提供对应 `pnpm` 脚本或 CI job（见 RFC-013）。
+- **RFC-023 Tauri 文件操作回归**：`pnpm --filter @explorasa/desktop run e2e:tauri`（Rust `file_ops` / `trash_restore` 单测 + Playwright parity）；CI 见 `.github/workflows/e2e-rfc023.yml`（`workflow_dispatch` / 每周一）。
 
 ### 桌面开发端口占用
 

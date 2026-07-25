@@ -110,8 +110,8 @@ pub struct DiffLine {
 
 /// 计算文件的 SHA-256 分块哈希
 fn file_sha256(path: &Path) -> Result<Vec<u8>, String> {
-    let mut file = fs::File::open(path)
-        .map_err(|e| format!("无法打开文件 {}: {}", path.display(), e))?;
+    let mut file =
+        fs::File::open(path).map_err(|e| format!("无法打开文件 {}: {}", path.display(), e))?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; HASH_CHUNK_SIZE];
     loop {
@@ -132,13 +132,17 @@ fn collect_entries(
     ignore_hidden: bool,
 ) -> Result<BTreeMap<String, (u64, f64)>, String> {
     let mut map = BTreeMap::new();
-    for entry in WalkDir::new(base).min_depth(1).into_iter().filter_entry(|e| {
-        if ignore_hidden {
-            !e.file_name().to_string_lossy().starts_with('.')
-        } else {
-            true
-        }
-    }) {
+    for entry in WalkDir::new(base)
+        .min_depth(1)
+        .into_iter()
+        .filter_entry(|e| {
+            if ignore_hidden {
+                !e.file_name().to_string_lossy().starts_with('.')
+            } else {
+                true
+            }
+        })
+    {
         let entry = entry.map_err(|e| format!("遍历目录失败: {}", e))?;
         if entry.file_type().is_dir() {
             continue;
@@ -363,8 +367,7 @@ pub async fn sync_directories(
 /// 复制文件并自动创建父目录
 fn copy_file_with_parents(src: &Path, dst: &Path) -> Result<(), String> {
     if let Some(parent) = dst.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|e| format!("创建目标目录失败: {}", e))?;
+        fs::create_dir_all(parent).map_err(|e| format!("创建目标目录失败: {}", e))?;
     }
     fs::copy(src, dst)
         .map_err(|e| format!("复制失败 {} → {}: {}", src.display(), dst.display(), e))?;
@@ -374,8 +377,7 @@ fn copy_file_with_parents(src: &Path, dst: &Path) -> Result<(), String> {
 /// 安全删除文件
 fn remove_file_safe(path: &Path) -> Result<(), String> {
     if path.exists() {
-        fs::remove_file(path)
-            .map_err(|e| format!("删除失败 {}: {}", path.display(), e))?;
+        fs::remove_file(path).map_err(|e| format!("删除失败 {}: {}", path.display(), e))?;
     }
     Ok(())
 }
@@ -386,24 +388,20 @@ fn remove_file_safe(path: &Path) -> Result<(), String> {
 
 /// 逐行对比两个文件内容，返回 diff 行列表
 #[tauri::command]
-pub async fn compare_files(
-    left: String,
-    right: String,
-) -> Result<Vec<DiffLine>, String> {
+pub async fn compare_files(left: String, right: String) -> Result<Vec<DiffLine>, String> {
     let left_path = PathBuf::from(&left);
     let right_path = PathBuf::from(&right);
 
-    let left_text = fs::read_to_string(&left_path)
-        .map_err(|e| format!("读取左侧文件失败 {}: {}", left, e))?;
+    let left_text =
+        fs::read_to_string(&left_path).map_err(|e| format!("读取左侧文件失败 {}: {}", left, e))?;
     let right_text = fs::read_to_string(&right_path)
         .map_err(|e| format!("读取右侧文件失败 {}: {}", right, e))?;
 
     let diff = TextDiff::from_lines(&left_text, &right_text);
     let mut lines = Vec::new();
-    let mut line_number: u32 = 0;
 
-    for change in diff.iter_all_changes() {
-        line_number += 1;
+    for (idx, change) in diff.iter_all_changes().enumerate() {
+        let line_number = (idx + 1) as u32;
         let value = change.value().trim_end_matches('\n').to_string();
         match change.tag() {
             ChangeTag::Equal => {
@@ -628,7 +626,11 @@ mod tests {
     async fn test_compare_files_with_diff() {
         let tmp = TempDir::new().unwrap();
         fs::write(tmp.path().join("a.txt"), "line1\nline2\nline3\n").unwrap();
-        fs::write(tmp.path().join("b.txt"), "line1\nmodified\nline3\nnew_line\n").unwrap();
+        fs::write(
+            tmp.path().join("b.txt"),
+            "line1\nmodified\nline3\nnew_line\n",
+        )
+        .unwrap();
 
         let result = compare_files(
             tmp.path().join("a.txt").to_string_lossy().to_string(),

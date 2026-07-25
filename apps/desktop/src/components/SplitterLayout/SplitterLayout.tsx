@@ -1,19 +1,34 @@
 import React, { ReactNode } from "react";
 import Pane from "./Pane";
 
+/** 仅用到宽高的矩形（真实 DOMRect 或默认值） */
+type SplitterRect = Pick<DOMRect, "width" | "height">;
+
+/** IE 遗留 API：仅旧版 body 上存在 */
+type LegacyBody = HTMLBodyElement & {
+    createTextRange?: () => {
+        collapse: () => void;
+        select: () => void;
+    };
+};
+
 function clearSelection() {
-    if (document.body.createTextRange) {
-        const range = document.body.createTextRange();
+    const body = document.body as LegacyBody;
+    if (typeof body.createTextRange === "function") {
+        const range = body.createTextRange();
         range.collapse();
         range.select();
-    } else if (window.getSelection) {
-        if ((window.getSelection() as any).empty) {
-            (window.getSelection() as any).empty();
-        } else if (window.getSelection().removeAllRanges) {
-            window.getSelection().removeAllRanges();
-        }
-    } else if ((document as any).selection) {
-        (document as any).selection.empty();
+        return;
+    }
+    const selection = window.getSelection();
+    if (!selection) {
+        return;
+    }
+    const legacySelection = selection as Selection & { empty?: () => void };
+    if (typeof legacySelection.empty === "function") {
+        legacySelection.empty();
+    } else {
+        selection.removeAllRanges();
     }
 }
 
@@ -143,7 +158,7 @@ class SplitterLayout extends React.Component<
 
     getSecondaryPaneSize(
         containerRect: DOMRect,
-        splitterRect: DOMRect,
+        splitterRect: SplitterRect,
         clientPosition: { left: number; top: number },
         offsetMouse: boolean
     ) {

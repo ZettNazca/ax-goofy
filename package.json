@@ -1,29 +1,33 @@
 {
-    "name": "explorasa-monorepo",
-    "private": true,
-    "scripts": {
-        "dev": "pangu",
-        "build": "turbo build",
-        "test": "turbo test",
-        "lint": "turbo lint",
-        "clean": "turbo clean",
-        "desktop": "pnpm --filter @explorasa/desktop run tauri:dev",
-        "desktop:build": "pnpm --filter @explorasa/desktop run tauri:build",
-        "site:dev": "pnpm --filter @explorasa/site dev",
-        "site:build": "pnpm --filter @explorasa/site build"
-    },
-    "devDependencies": {
-        "@systembug/pangu": "^0.0.13",
-        "turbo": "^2"
-    },
-    "packageManager": "pnpm@10.27.0",
-    "pnpm": {
-        "onlyBuiltDependencies": [
-            "@parcel/watcher",
-            "esbuild"
-        ]
-    },
-    "engines": {
-        "node": ">=18"
-    }
+  "name": "explorasa-monorepo",
+  "private": true,
+  "scripts": {
+    "dev": "pangu",
+    "build": "turbo build",
+    "test": "turbo test",
+    "lint": "turbo lint",
+    "clippy": "cargo clippy --workspace --all-targets -- -D warnings",
+    "pre-commit": "pnpm lint && pnpm clippy",
+    "clean": "turbo clean",
+    "desktop": "pnpm --filter @explorasa/desktop run tauri:dev",
+    "desktop:build": "pnpm --filter @explorasa/desktop run tauri:build",
+    "site:dev": "pnpm --filter @explorasa/site dev",
+    "site:build": "pnpm --filter @explorasa/site build",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@systembug/pangu": "^0.0.13",
+    "husky": "^9.1.7",
+    "turbo": "^2"
+  },
+  "packageManager": "pnpm@10.27.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@parcel/watcher",
+      "esbuild"
+    ]
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

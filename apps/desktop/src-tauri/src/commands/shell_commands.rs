@@ -134,9 +134,7 @@ pub async fn execute_command(
         .spawn()
         .map_err(|e| format!("启动命令失败: {}", e))?;
 
-    let pid = child
-        .id()
-        .ok_or_else(|| "无法获取进程 PID".to_string())?;
+    let pid = child.id().ok_or_else(|| "无法获取进程 PID".to_string())?;
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
@@ -200,7 +198,10 @@ pub async fn execute_command(
         // 轮询 try_wait + 检查终止信号
         let exit_code: Option<i32> = loop {
             // 检查终止信号（非阻塞）
-            if matches!(kill_rx.try_recv(), Err(tokio::sync::oneshot::error::TryRecvError::Closed)) {
+            if matches!(
+                kill_rx.try_recv(),
+                Err(tokio::sync::oneshot::error::TryRecvError::Closed)
+            ) {
                 // kill_process 已取出 sender，表示前端请求终止
                 // 通过系统命令发送 SIGTERM
                 let _ = force_kill_pid(pid);

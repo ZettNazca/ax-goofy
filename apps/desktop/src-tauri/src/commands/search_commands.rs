@@ -107,12 +107,14 @@ impl SearchCancelRegistry {
 // 辅助：模式匹配器构建
 // ---------------------------------------------------------------------------
 
+type NameMatcher = Box<dyn Fn(&str) -> bool + Send + Sync>;
+
 /// 根据选项构建文件名匹配函数
 fn build_name_matcher(
     pattern: &str,
     use_regex: bool,
     case_sensitive: bool,
-) -> Result<Box<dyn Fn(&str) -> bool + Send + Sync>, String> {
+) -> Result<NameMatcher, String> {
     if use_regex {
         let mut builder = regex::RegexBuilder::new(pattern);
         builder.case_insensitive(!case_sensitive);
@@ -125,11 +127,14 @@ fn build_name_matcher(
         } else {
             pattern.to_lowercase()
         };
-        let glob_pat =
-            glob::Pattern::new(&pat_str).map_err(|e| format!("无效通配符: {}", e))?;
+        let glob_pat = glob::Pattern::new(&pat_str).map_err(|e| format!("无效通配符: {}", e))?;
         let ci = !case_sensitive;
         Ok(Box::new(move |name: &str| {
-            let target = if ci { name.to_lowercase() } else { name.to_string() };
+            let target = if ci {
+                name.to_lowercase()
+            } else {
+                name.to_string()
+            };
             glob_pat.matches(&target)
         }))
     }
@@ -303,7 +308,7 @@ pub async fn search_files(
                     "search-progress",
                     SearchProgress {
                         search_id: sid.clone(),
-                        results: batch.drain(..).collect(),
+                        results: std::mem::take(&mut batch),
                         scanned_count: scanned,
                         finished: false,
                     },

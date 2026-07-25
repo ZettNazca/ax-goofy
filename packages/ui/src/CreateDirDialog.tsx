@@ -58,7 +58,10 @@ const CreateDirDialog: React.FC<CreateDirDialogProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      data-testid="create-dir-dialog"
+    >
       <div className="w-[420px] rounded-lg bg-white shadow-2xl dark:bg-gray-800 p-6">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
           📁 新建文件夹

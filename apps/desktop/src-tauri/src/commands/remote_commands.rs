@@ -170,11 +170,7 @@ pub fn remote_upload(
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        let remote_path = format!(
-            "{}/{}",
-            remote_dest.trim_end_matches('/'),
-            file_name
-        );
+        let remote_path = format!("{}/{}", remote_dest.trim_end_matches('/'), file_name);
 
         match session {
             RemoteSessionInner::Ftp(ftp) => upload_ftp(ftp, local_path, &remote_path)?,
@@ -227,8 +223,8 @@ pub fn remote_download(
 fn connect_ftp(config: &RemoteConfig) -> Result<RemoteSessionInner, String> {
     let addr = format!("{}:{}", config.host, config.port);
 
-    let mut ftp = suppaftp::FtpStream::connect(&addr)
-        .map_err(|e| format!("FTP 连接失败 {}: {}", addr, e))?;
+    let mut ftp =
+        suppaftp::FtpStream::connect(&addr).map_err(|e| format!("FTP 连接失败 {}: {}", addr, e))?;
 
     ftp.login(&config.username, &config.password)
         .map_err(|e| format!("FTP 登录失败: {}", e))?;
@@ -241,10 +237,7 @@ fn connect_ftp(config: &RemoteConfig) -> Result<RemoteSessionInner, String> {
 }
 
 /// 列出 FTP 目录内容——解析 Unix 格式的 LIST 输出
-fn list_ftp_dir(
-    ftp: &mut suppaftp::FtpStream,
-    path: &str,
-) -> Result<Vec<RemoteEntry>, String> {
+fn list_ftp_dir(ftp: &mut suppaftp::FtpStream, path: &str) -> Result<Vec<RemoteEntry>, String> {
     let list = ftp
         .list(Some(path))
         .map_err(|e| format!("FTP 列目录失败 {}: {}", path, e))?;
@@ -296,8 +289,8 @@ fn upload_ftp(
     local_path: &str,
     remote_path: &str,
 ) -> Result<(), String> {
-    let data = std::fs::read(local_path)
-        .map_err(|e| format!("读取本地文件失败 {}: {}", local_path, e))?;
+    let data =
+        std::fs::read(local_path).map_err(|e| format!("读取本地文件失败 {}: {}", local_path, e))?;
     let mut reader = std::io::Cursor::new(data);
 
     ftp.put_file(remote_path, &mut reader)
@@ -323,8 +316,7 @@ fn download_ftp(
         .map_err(|e| format!("FTP 下载失败 {}: {}", remote_path, e))?;
 
     if let Some(parent) = local_path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("创建本地目录失败: {}", e))?;
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建本地目录失败: {}", e))?;
     }
 
     std::fs::write(local_path, &data)
@@ -352,8 +344,7 @@ fn connect_sftp(config: &RemoteConfig) -> Result<RemoteSessionInner, String> {
     )
     .map_err(|e| format!("TCP 连接失败 {}: {}", addr_str, e))?;
 
-    let mut session =
-        ssh2::Session::new().map_err(|e| format!("创建 SSH 会话失败: {}", e))?;
+    let mut session = ssh2::Session::new().map_err(|e| format!("创建 SSH 会话失败: {}", e))?;
     session.set_tcp_stream(tcp);
     session
         .handshake()
@@ -367,12 +358,7 @@ fn connect_sftp(config: &RemoteConfig) -> Result<RemoteSessionInner, String> {
             Some(config.password.as_str())
         };
         session
-            .userauth_pubkey_file(
-                &config.username,
-                None,
-                Path::new(key_path),
-                passphrase,
-            )
+            .userauth_pubkey_file(&config.username, None, Path::new(key_path), passphrase)
             .map_err(|e| format!("SSH 密钥认证失败: {}", e))?;
     } else {
         session
@@ -388,10 +374,7 @@ fn connect_sftp(config: &RemoteConfig) -> Result<RemoteSessionInner, String> {
 }
 
 /// 列出 SFTP 目录内容——通过 SSH SFTP 子系统读取
-fn list_sftp_dir(
-    session: &ssh2::Session,
-    path: &str,
-) -> Result<Vec<RemoteEntry>, String> {
+fn list_sftp_dir(session: &ssh2::Session, path: &str) -> Result<Vec<RemoteEntry>, String> {
     let sftp = session
         .sftp()
         .map_err(|e| format!("SFTP 子系统打开失败: {}", e))?;
@@ -461,17 +444,13 @@ fn format_unix_permissions(perm: u32) -> String {
 }
 
 /// SFTP 文件上传——通过 SSH SFTP 子系统创建远程文件并写入
-fn upload_sftp(
-    session: &ssh2::Session,
-    local_path: &str,
-    remote_path: &str,
-) -> Result<(), String> {
+fn upload_sftp(session: &ssh2::Session, local_path: &str, remote_path: &str) -> Result<(), String> {
     let sftp = session
         .sftp()
         .map_err(|e| format!("SFTP 子系统打开失败: {}", e))?;
 
-    let data = std::fs::read(local_path)
-        .map_err(|e| format!("读取本地文件失败 {}: {}", local_path, e))?;
+    let data =
+        std::fs::read(local_path).map_err(|e| format!("读取本地文件失败 {}: {}", local_path, e))?;
 
     let mut remote_file = sftp
         .create(Path::new(remote_path))
@@ -503,8 +482,7 @@ fn download_sftp(
         .map_err(|e| format!("读取远程文件失败: {}", e))?;
 
     if let Some(parent) = local_path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("创建本地目录失败: {}", e))?;
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建本地目录失败: {}", e))?;
     }
 
     std::fs::write(local_path, &data)
@@ -528,10 +506,7 @@ mod tests {
         assert_eq!(entry.name, "my_folder");
         assert!(entry.is_directory);
         assert_eq!(entry.size, 4096);
-        assert_eq!(
-            entry.permissions,
-            Some("drwxr-xr-x".to_string())
-        );
+        assert_eq!(entry.permissions, Some("drwxr-xr-x".to_string()));
     }
 
     #[test]

@@ -29,6 +29,7 @@ import {
   createDir,
   cancelOp,
   resolveConflict,
+  restoreFromTrash,
   onFileOpStarted,
   onFileOpProgress,
   onFileOpConflict,
@@ -103,17 +104,27 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
       const pending = fileOpUndoPendingBeforeStartRef.current;
       if (
         pending &&
-        (p.type === "copy" || p.type === "move") &&
+        (p.type === "copy" || p.type === "move" || p.type === "delete") &&
         pending.kind === p.type
       ) {
-        dispatch(
-          registerFileOpUndoMeta({
-            opId: p.opId,
-            kind: pending.kind,
-            sources: pending.sources,
-            destDir: pending.destDir,
-          }),
-        );
+        if (pending.kind === "delete") {
+          dispatch(
+            registerFileOpUndoMeta({
+              opId: p.opId,
+              kind: "delete",
+              paths: pending.paths,
+            }),
+          );
+        } else {
+          dispatch(
+            registerFileOpUndoMeta({
+              opId: p.opId,
+              kind: pending.kind,
+              sources: pending.sources,
+              destDir: pending.destDir,
+            }),
+          );
+        }
         fileOpUndoPendingBeforeStartRef.current = null;
       }
     }).then((u) => unlisteners.push(u));
@@ -144,6 +155,26 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
         await moveFiles(sources, dest);
       } catch (e) {
         fileOpUndoPendingBeforeStartRef.current = null;
+        throw e;
+      }
+    },
+    [],
+  );
+
+  const runDeleteWithUndoTracking = useCallback(
+    async (paths: string[], useTrash: boolean) => {
+      if (useTrash) {
+        fileOpUndoPendingBeforeStartRef.current = {
+          kind: "delete",
+          paths,
+        };
+      }
+      try {
+        await deleteFiles(paths, useTrash);
+      } catch (e) {
+        if (useTrash) {
+          fileOpUndoPendingBeforeStartRef.current = null;
+        }
         throw e;
       }
     },
@@ -187,7 +218,10 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
           if (!next.destDir) throw new Error("move 缺少目标目录");
           await runMoveWithUndoTracking(next.sources, next.destDir);
         } else {
-          await deleteFiles(next.sources, next.useTrash ?? true);
+          await runDeleteWithUndoTracking(
+            next.sources,
+            next.useTrash ?? true,
+          );
         }
       } catch (e) {
         console.error("队列任务启动失败:", e);
@@ -203,6 +237,7 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
     dispatch,
     runMoveWithUndoTracking,
     runCopyWithUndoTracking,
+    runDeleteWithUndoTracking,
     subscribeFileOpEvents,
   ]);
 
@@ -315,12 +350,12 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
       }
 
       try {
-        await deleteFiles(selectedPaths, useTrash);
+        await runDeleteWithUndoTracking(selectedPaths, useTrash);
       } catch (e) {
         console.error("删除失败:", e);
       }
     },
-    [activeOps, conflict, dispatch, tryEnqueue],
+    [activeOps, conflict, tryEnqueue, runDeleteWithUndoTracking],
   );
 
   const doRename = useCallback(
@@ -380,8 +415,7 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
   );
 
   /**
-   * 撤销栈顶：移动则逆移动；复制则删除推算出的目标路径（进回收站）。
-   * 逆操作不再写入撤销栈。
+   * 撤销栈顶：移动逆移动；复制删副本；删除从回收站恢复（RFC-023）。
    */
   const performFileOpUndo = useCallback(async () => {
     if (undoRunningRef.current) return;
@@ -401,7 +435,7 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
             return;
           }
         }
-      } else {
+      } else if (frame.kind === "copy") {
         if (!frame.destPaths.length) return;
         const opId = await deleteFiles(frame.destPaths, true);
         const result = await waitForFileOpResult(opId);
@@ -409,6 +443,11 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
           console.error("撤销复制失败:", result.error);
           return;
         }
+      } else if (frame.kind === "delete") {
+        if (!frame.paths.length) return;
+        await restoreFromTrash(frame.paths);
+      } else {
+        return;
       }
       dispatch(popFileOpUndo());
       refreshBothPanes();

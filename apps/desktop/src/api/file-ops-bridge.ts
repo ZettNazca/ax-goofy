@@ -78,6 +78,10 @@ export const deleteFiles = (
   useTrash: boolean = true
 ): Promise<string> => invoke<string>("delete_files", { paths, useTrash });
 
+/** 从回收站恢复已删除文件到原路径（RFC-023 删除撤销） */
+export const restoreFromTrash = (paths: string[]): Promise<void> =>
+  invoke<void>("restore_from_trash", { paths });
+
 /** 重命名文件（就地重命名，同目录下改名） */
 export const renameFile = (
   oldPath: string,

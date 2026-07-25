@@ -17,6 +17,7 @@ alwaysApply: true
 | Rust 单测（过滤） | `pnpm --filter @explorasa/desktop run agent:debug rust-test file_ops` |
 | Jest | `pnpm --filter @explorasa/desktop test` |
 | Playwright 冒烟 | `pnpm --filter @explorasa/desktop run agent:debug e2e-smoke` |
+| **F7/F8 / 文件操作 UI** | `pnpm --filter @explorasa/desktop run agent:debug e2e-file-ops`（`VITE_E2E_MOCK` + menu-command 桥） |
 | 完整 Tauri 壳 + 日志 | `RUST_BACKTRACE=1 pnpm desktop`（Shell 后台，`block_until_ms:0`） |
 
 ## 前端 UI（Agent 可操作）
@@ -38,5 +39,7 @@ alwaysApply: true
 
 1. 复现（测试或 MCP）
 2. 定位（`codegraph_explore` / grep）
-3. 修 + 跑相关 `jest` / `rust-test` / `e2e-smoke`
+3. 修 + 跑相关 `jest` / `rust-test` / `e2e-smoke` / **`e2e-file-ops`（凡 F5–F8/对话框）**
 4. 汇报证据（命令输出、非让用户自己试）
+
+> **macOS Tauri**：裸 F7/F8 可能不进 WebView；验收须含 **File 菜单 accelerator** 或 `e2e-file-ops` 的 menu-command 用例。禁止只跑 Jest 就声称「已修好」。

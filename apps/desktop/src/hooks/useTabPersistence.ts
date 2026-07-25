@@ -58,16 +58,20 @@ export function useTabPersistence(): { restored: boolean } {
   /** Tauri 原生关窗（beforeunload 在桌面壳上不可靠） */
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    void getCurrentWindow()
-      .onCloseRequested(() => {
-        flushTabsToStorage();
-      })
-      .then((fn) => {
-        unlisten = fn;
-      })
-      .catch(() => {
-        /* 纯 Vite 预览等非 Tauri 环境 */
-      });
+    try {
+      void getCurrentWindow()
+        .onCloseRequested(() => {
+          flushTabsToStorage();
+        })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {
+          /* 纯 Vite 预览等非 Tauri 环境 */
+        });
+    } catch {
+      /* getCurrentWindow 在浏览器 E2E 可能同步抛错 */
+    }
     return () => {
       unlisten?.();
     };

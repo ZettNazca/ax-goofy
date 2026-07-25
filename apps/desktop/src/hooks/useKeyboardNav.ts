@@ -52,7 +52,7 @@ export interface UseKeyboardNavOptions {
   onCopy: () => void;
   /** F6 移动回调 */
   onMove: () => void;
-  /** F8/Delete 删除回调 */
+  /** F8/Delete：useTrash=true 为回收站偏好，false 为永久删除偏好 */
   onDelete: (useTrash: boolean) => void;
   /** F7 新建文件夹回调 */
   onCreateDir: () => void;
@@ -97,6 +97,33 @@ const INITIAL_QUICK_SEARCH: QuickSearchState = {
   isActive: false,
   query: "",
   matchCount: 0,
+};
+
+/** 统一 F 键（部分 macOS/WebView 下 e.key 不可靠，回退 e.code） */
+const normalizeKey = (
+  key: string,
+  code?: string
+): string => {
+  if (/^F\d{1,2}$/.test(key)) return key;
+  if (code && /^F\d{1,2}$/.test(code)) return code;
+  return key;
+};
+
+/** 是否应忽略快捷键（输入框 / 已打开对话框） */
+const shouldIgnoreKeyboardShortcut = (target: EventTarget | null): boolean => {
+  if (!(target instanceof HTMLElement)) return false;
+  if (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.isContentEditable
+  ) {
+    return true;
+  }
+  return Boolean(
+    target.closest(
+      "[role='dialog'], [data-testid='create-dir-dialog'], [data-testid='delete-confirm-dialog']"
+    )
+  );
 };
 
 /* ------------------------------------------------------------------ */
@@ -270,21 +297,22 @@ export function useKeyboardNav({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      /* 点击非活动窗格时自动激活（click-to-focus 辅助） */
+      /* 点击非活动窗格时自动激活；功能键在同次按键继续处理 */
       if (!isFocused) {
         dispatch(setFocusedPane(paneIndex));
-        return;
+        containerRef.current?.focus({ preventScroll: true });
+        const keyProbe = normalizeKey(e.key, e.nativeEvent.code);
+        const isFileOpKey =
+          keyProbe === "F5" ||
+          keyProbe === "F6" ||
+          keyProbe === "F7" ||
+          keyProbe === "F8" ||
+          keyProbe === "Delete";
+        if (!isFileOpKey) return;
       }
 
-      /* 跳过输入框 / 可编辑区域 */
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.isContentEditable
-      ) {
-        return;
-      }
+      /* 跳过输入框 / 可编辑区域 / 模态框 */
+      if (shouldIgnoreKeyboardShortcut(e.target)) return;
 
       /* 正在就地重命名时跳过 */
       if (renamingIndex !== null) return;
@@ -292,7 +320,8 @@ export function useKeyboardNav({
       /* 跳过 IME 组合输入 */
       if (e.nativeEvent.isComposing) return;
 
-      const { key, shiftKey, ctrlKey, metaKey, altKey } = e;
+      const { shiftKey, ctrlKey, metaKey, altKey } = e;
+      const key = normalizeKey(e.key, e.nativeEvent.code);
       const hasCtrl = ctrlKey || metaKey;
 
       /* ---- Tab: 切换活动窗格 ---- */
@@ -518,8 +547,35 @@ export function useKeyboardNav({
       onNavigateToArchive,
       onMultiRename,
       onStartRename,
+      containerRef,
     ]
   );
+
+  /**
+   * 活动窗格全局监听：点击列表后焦点常在子元素上，容器 onKeyDown 收不到 F 键。
+   */
+  useEffect(() => {
+    if (!isFocused) return;
+
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (shouldIgnoreKeyboardShortcut(e.target)) return;
+      if (e.isComposing) return;
+
+      handleKeyDown({
+        key: e.key,
+        shiftKey: e.shiftKey,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        preventDefault: () => e.preventDefault(),
+        target: e.target,
+        nativeEvent: e,
+      } as React.KeyboardEvent);
+    };
+
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => window.removeEventListener("keydown", onWindowKeyDown);
+  }, [isFocused, handleKeyDown]);
 
   return {
     cursorIndex,

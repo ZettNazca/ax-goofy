@@ -20,6 +20,12 @@ pub struct OpStrategyRegistry {
     strategies: RwLock<HashMap<String, String>>,
 }
 
+impl Default for OpStrategyRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl OpStrategyRegistry {
     pub fn new() -> Self {
         Self {

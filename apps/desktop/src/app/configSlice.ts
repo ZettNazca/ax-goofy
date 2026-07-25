@@ -218,6 +218,19 @@ export const DARK_THEME: Theme = {
 
 const BUILT_IN_THEMES: Theme[] = [LIGHT_THEME, DARK_THEME];
 
+/** 启动目录偏好（RFC-024） */
+export type StartupDirMode = "home" | "last" | "custom";
+
+export interface StartupPreferences {
+  mode: StartupDirMode;
+  customPath: string;
+}
+
+export const DEFAULT_STARTUP_PREFERENCES: StartupPreferences = {
+  mode: "home",
+  customPath: "",
+};
+
 // ---------------------------------------------------------------------------
 // State 类型
 // ---------------------------------------------------------------------------
@@ -249,6 +262,7 @@ export interface ConfigState {
     defaultColumn: string;
     defaultDirection: "asc" | "desc";
   };
+  startup: StartupPreferences;
   isSettingsOpen: boolean;
   /** 标记是否有未保存的变更 */
   isDirty: boolean;
@@ -283,6 +297,7 @@ const initialState: ConfigState = {
     defaultColumn: "name",
     defaultDirection: "asc",
   },
+  startup: { ...DEFAULT_STARTUP_PREFERENCES },
   isSettingsOpen: false,
   isDirty: false,
   isLoaded: false,
@@ -490,6 +505,16 @@ const configSlice = createSlice({
       state.sorting.defaultDirection = action.payload.direction;
       state.isDirty = true;
     },
+
+    // ---- 启动目录（RFC-024）----
+    setStartupMode(state, action: PayloadAction<StartupDirMode>) {
+      state.startup.mode = action.payload;
+      state.isDirty = true;
+    },
+    setCustomStartupPath(state, action: PayloadAction<string>) {
+      state.startup.customPath = action.payload;
+      state.isDirty = true;
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(loadAppConfig.fulfilled, (state, action) => {
@@ -502,6 +527,7 @@ const configSlice = createSlice({
         if (loaded.appearance) Object.assign(state.appearance, loaded.appearance);
         if (loaded.layout) Object.assign(state.layout, loaded.layout);
         if (loaded.sorting) Object.assign(state.sorting, loaded.sorting);
+        if (loaded.startup) Object.assign(state.startup, loaded.startup);
       }
       state.isLoaded = true;
       state.isDirty = false;
@@ -537,6 +563,8 @@ export const {
   toggleDriveButtons,
   toggleTabsBar,
   setDefaultSort,
+  setStartupMode,
+  setCustomStartupPath,
 } = configSlice.actions;
 
 export default configSlice.reducer;

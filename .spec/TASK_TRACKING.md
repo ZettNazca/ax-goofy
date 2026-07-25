@@ -8,12 +8,14 @@
 
 | RFC | `ROADMAP.md` 状态 | 本文件 |
 |-----|-------------------|--------|
-| RFC-001～012 | ✅ | 不再展开；细节以各篇 `docs/rfc/NNN-*.md` 为准 |
-| RFC-013 | ✅ P0 已交付 | 见 **§ RFC-013**；P1 余量 → **RFC-023** |
+| RFC-001～012 | ✅ | 归档于 `.spec/rfc/completed/` |
+| RFC-013 | ✅ P0 已交付 | 见 **§ RFC-013**；P1 已由 **RFC-023** 收束 |
 | RFC-014 | ✅ P0 已交付 | 见 **§ RFC-014**；P1 余量 → **RFC-024** |
 | RFC-015 | ✅ 完成 | 见 **§ RFC-015** |
-| RFC-016 | ✅ P0 已交付 | 见 **§ RFC-016** |
-| RFC-016～029 | ⏳ 待开始（016 除外） | 见 **§ TC Parity Backlog** |
+| RFC-016 | ✅ P0 已交付（**P1 文件操作余量 → 优先队列 #1**） | 见 **§ RFC-016**；P1 见 **§ File Ops Priority** |
+| RFC-023 | ✅ P0 已交付 | 见 **§ RFC-023**（已结案） |
+| RFC-024 | ✅ P0+P1 已交付 | 见 **§ RFC-024**（已结案） |
+| RFC-016～029 | ⏳ 待开始（016 P0、023、024 除外） | **§ File Ops Priority** 先于 RFC-018 |
 | RFC-030 | ⏸️ Deferred | 插件生态；见 RFC-030 |
 
 ---
@@ -21,7 +23,7 @@
 ## RFC-015: Rust Backend Cargo Workspace Refactoring（已完成）
 
 **状态**: ✅ 完成（与 `ROADMAP.md` 一致）  
-**规格**: `docs/rfc/015-rust-backend-cargo-workspace-refactoring.md`
+**规格**: `.spec/rfc/completed/015-rust-backend-cargo-workspace-refactoring.md`
 
 ### 检查清单
 
@@ -45,8 +47,8 @@
 | RFC-019 | Archive Format Parity | Phase 6 |
 | RFC-020 | Command Line Parity | Phase 6 |
 | RFC-022 | Customization & Tab Parity | Phase 6 |
-| RFC-023 | Extended Parity P1 Closure | Phase 6 |
-| RFC-024 | Native Dialogs & Startup Preferences | Phase 6 |
+| RFC-023 | Extended Parity P1 Closure | Phase 6 | ✅ P0 已交付 |
+| RFC-024 | Native Dialogs & Startup Preferences | Phase 6 | ✅ P0+P1 已交付 |
 | RFC-021 | FTP/SFTP Advanced | Phase 7 |
 | RFC-025 | Directory Tree & Branch View | Phase 7 |
 | RFC-026 | Selection Mask & Keyboard Help | Phase 7 |
@@ -55,14 +57,81 @@
 | RFC-029 | TC Button Bar & User Macros | Phase 7 |
 | RFC-030 | Plugin & Lister Ecosystem | Phase 8 | ⏸️ Deferred |
 
-**说明**: 开工某一 RFC 时，在本文件新建对应 `## RFC-NNN` 小节并从该 RFC 复制检查清单；完工后 `ROADMAP.md` 标 ✅。
+**说明**: 开工某一 RFC 时，在本文件新建对应 `## RFC-NNN` 小节并从该 RFC 复制检查清单；完工后 `ROADMAP.md` 标 ✅ 并 `git mv` 至 `.spec/rfc/completed/`。
+
+---
+
+## File Ops Priority（文件操作优先 · 2026-07-24）
+
+**策略**: 见 `ROADMAP.md` **Priority 1 — File Operations**。在下列项收束前，**不**开工 RFC-018/025 等非文件操作 RFC。
+
+| 序 | RFC | P0/P1 | 状态 |
+|----|-----|-------|------|
+| **1** | RFC-016 | P1 审计日志 + 撤销/autorename 路径对齐 | ⏳ **(CURRENT)** |
+| 2 | RFC-019 | 归档格式扩展 | ⏳ |
+| 3 | RFC-027 | P0 属性 + 目录大小 | ⏳ |
+| 4 | RFC-017 | P0 重复文件查找 | ⏳ |
+| 5 | RFC-022 | P2 拖放复制/移动 | ⏳ |
+| 6 | RFC-028 | 目录↔ZIP 同步 | ⏳ |
+
+**无 RFC 编号缺口**: 文件列表右键菜单（复制/剪切/删除/重命名）— 建议在 RFC-016 P1 后、RFC-019 前或并入 RFC-022 前的小冲刺。
+
+### RFC-016 P1 检查清单（下一冲刺）
+
+- [ ] `audit_log` JSONL 模块 + 设置开关
+- [ ] 撤销栈路径与冲突 `autorename` 实际落盘路径对齐
+- [ ] Rust 单测 + 手测 F5/F6 + 全部自动重命名后 Ctrl+Z
+- [ ] 可选：文件列表右键菜单（若本冲刺纳入）
+
+---
+
+## RFC-023: Extended Parity P1 Closure（已结案）
+
+**状态**: ✅ **P0 已交付**（2026-07-24 结案）  
+**规格**: `.spec/rfc/completed/023-extended-parity-p1-closure.md`
+
+### 检查清单
+
+- [x] `pnpm e2e:tauri`：`scripts/e2e-tauri.mjs`
+- [x] `UserCommandsPanel` + `user-commands.json`
+- [x] 删除撤销：`restore_from_trash` + vault + Ctrl+Z
+- [x] CI：`.github/workflows/e2e-rfc023.yml`
+- [x] README / AGENTS 更新
+
+### 开放项（不阻塞结案）
+
+- [ ] 真壳 WebDriver F5/F7 / 切窗格 UI E2E
+
+### 任务进度
+
+* 2026-07-24 — P0 交付合并；RFC 正文结案；下一项 **RFC-024**。
+
+---
+
+## RFC-024: Native Dialogs & Startup Preferences（已结案）
+
+**状态**: ✅ **P0+P1 已交付**（2026-07-24 结案）  
+**规格**: `.spec/rfc/completed/024-native-dialogs-and-startup-preferences.md`
+
+### 检查清单
+
+- [x] `tauri-plugin-dialog` + `dialog:default` capability
+- [x] `openDirectoryDialog` / `saveFileDialog`（`defaultPath = effectiveDir`）
+- [x] 菜单 File → Open / Save 接线
+- [x] `SettingsDialog` 常规 Tab：home / last / custom 启动目录
+- [x] `resolveBootstrapPath` + Jest
+- [x] RFC / ROADMAP 同步
+
+### 任务进度
+
+* 2026-07-24 — P0+P1 交付结案。
 
 ---
 
 ## RFC-014: Home Directory & Startup Path Defaults（已交付 P0）
 
 **状态**: ✅ P0 已交付（与 `ROADMAP.md` 一致）  
-**规格**: `docs/rfc/014-home-directory-and-startup-defaults.md`
+**规格**: `.spec/rfc/completed/014-home-directory-and-startup-defaults.md`
 
 ### 检查清单（与 RFC-014 Implementation 对齐）
 
@@ -102,7 +171,7 @@
 ## RFC-013: Extended TC Parity & Quality
 
 **状态**: ✅ **P0 已交付**（与 `ROADMAP.md`「✅ P0 已交付」一致）  
-**说明**: **不**声称 RFC-013 全文结案。`docs/rfc/013-*.md` 内仍有 `[ ]`（如可选 CI、Rust 侧删除撤销「若做」、P1 E2E/命令条等）。路线图上的 ✅ 只表示 **当时承诺的 P0 范围** 已合并。
+**说明**: **不**声称 RFC-013 全文结案。`.spec/rfc/completed/013-*.md` 内仍有 `[ ]`（如可选 CI、Rust 侧删除撤销「若做」、P1 E2E/命令条等）。路线图上的 ✅ 只表示 **当时承诺的 P0 范围** 已合并。
 
 ### 仍未关闭（RFC 正文与 Goals 已写明，非「偷偷欠账」）
 

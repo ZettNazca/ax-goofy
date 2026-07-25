@@ -36,7 +36,8 @@ export interface CompletedOperation {
 /** 单次成功 copy/move 完成后压栈；Ctrl+Z 按 LIFO 逆操作（与操作实际顺序一致） */
 export type FileOpUndoFrame =
   | { kind: "move"; pairs: { from: string; to: string }[] }
-  | { kind: "copy"; destPaths: string[] };
+  | { kind: "copy"; destPaths: string[] }
+  | { kind: "delete"; paths: string[] };
 
 /** 等待执行的文件操作（RFC-013 串行队列；后端仍一次只跑一个 op） */
 export interface PendingQueuedOp {
@@ -175,7 +176,8 @@ const fileOpsSlice = createSlice({
         success &&
         undoMeta &&
         ((undoMeta.kind === "move" && opType === "move") ||
-          (undoMeta.kind === "copy" && opType === "copy"))
+          (undoMeta.kind === "copy" && opType === "copy") ||
+          (undoMeta.kind === "delete" && opType === "delete"))
       ) {
         state.fileOpUndoStack.unshift(undoMeta);
         while (state.fileOpUndoStack.length > MAX_FILE_OP_UNDO) {
@@ -203,10 +205,12 @@ const fileOpsSlice = createSlice({
       action: PayloadAction<
         | { opId: string; kind: "move"; sources: string[]; destDir: string }
         | { opId: string; kind: "copy"; sources: string[]; destDir: string }
+        | { opId: string; kind: "delete"; paths: string[] }
       >,
     ) {
-      const { opId, kind, sources, destDir } = action.payload;
+      const { opId, kind } = action.payload;
       if (kind === "move") {
+        const { sources, destDir } = action.payload;
         state.pendingUndoByOpId[opId] = {
           kind: "move",
           pairs: sources.map((from) => ({
@@ -214,12 +218,19 @@ const fileOpsSlice = createSlice({
             to: joinPath(destDir, basenamePath(from)),
           })),
         };
-      } else {
+      } else if (kind === "copy") {
+        const { sources, destDir } = action.payload;
         state.pendingUndoByOpId[opId] = {
           kind: "copy",
           destPaths: sources.map((from) =>
             joinPath(destDir, basenamePath(from)),
           ),
+        };
+      } else {
+        const { paths } = action.payload;
+        state.pendingUndoByOpId[opId] = {
+          kind: "delete",
+          paths: [...paths],
         };
       }
     },

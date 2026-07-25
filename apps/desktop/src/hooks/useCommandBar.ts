@@ -95,6 +95,27 @@ export function useCommandBar() {
     }
   }, [dispatch, inputValue, isRunning, cwd]);
 
+  /** 直接执行指定命令（用户命令条用，不依赖 inputValue 状态刷新） */
+  const runCommand = useCallback(
+    async (cmd: string) => {
+      const trimmed = cmd.trim();
+      if (!trimmed || isRunning) return;
+
+      dispatch(addHistory(trimmed));
+      dispatch(
+        appendOutput({ stream: "stdout", data: `$ ${trimmed}` }),
+      );
+
+      try {
+        const pid = await executeCommand(trimmed, cwd);
+        dispatch(commandStarted(pid));
+      } catch (e) {
+        dispatch(commandError(String(e)));
+      }
+    },
+    [dispatch, isRunning, cwd],
+  );
+
   // ----- 终止命令 -----
   const doKill = useCallback(async () => {
     if (currentPid === null) return;
@@ -173,6 +194,7 @@ export function useCommandBar() {
     // Actions
     setInputValue: (val: string) => dispatch(setInputValue(val)),
     doExecute,
+    runCommand,
     doKill,
     doOpenTerminal,
     toggleOutput: () => dispatch(toggleOutputExpanded()),

@@ -232,7 +232,9 @@ pub async fn preview_rename(
         let new_name = compute_new_name(&original_name, &pattern, counter_value)?;
 
         let lower_new = new_name.to_lowercase();
-        let parent = Path::new(file_path).parent().unwrap_or_else(|| Path::new(""));
+        let parent = Path::new(file_path)
+            .parent()
+            .unwrap_or_else(|| Path::new(""));
         let target_path = parent.join(&new_name);
 
         // 冲突：批次内重复 或 目标路径已存在（排除自身重命名为相同名字的情况）

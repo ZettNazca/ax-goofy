@@ -10,6 +10,7 @@ import renameReducer from "./renameSlice";
 import configReducer from "./configSlice";
 import syncReducer from "./syncSlice";
 import remoteReducer from "./remoteSlice";
+import userCommandsReducer from "./userCommandsSlice";
 
 const store = configureStore({
     reducer: {
@@ -24,6 +25,7 @@ const store = configureStore({
         config: configReducer,
         sync: syncReducer,
         remote: remoteReducer,
+        userCommands: userCommandsReducer,
     },
 });
 

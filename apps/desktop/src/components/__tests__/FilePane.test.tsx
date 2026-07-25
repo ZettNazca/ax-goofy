@@ -19,6 +19,7 @@ import renameReducer from "../../app/renameSlice";
 import configReducer from "../../app/configSlice";
 import syncReducer from "../../app/syncSlice";
 import remoteReducer from "../../app/remoteSlice";
+import userCommandsReducer from "../../app/userCommandsSlice";
 
 // Mock rc-util scrollbar size calculation
 jest.mock("rc-util/lib/getScrollBarSize", () => ({
@@ -48,6 +49,7 @@ const referenceStore = configureRealStore({
         config: configReducer,
         sync: syncReducer,
         remote: remoteReducer,
+        userCommands: userCommandsReducer,
     },
 });
 
@@ -175,6 +177,7 @@ jest.mock("@explorasa/ui", () => {
         PathBreadcrumb,
         DeviceBar: () => null,
         CreateDirDialog: () => null,
+        DeleteConfirmDialog: () => null,
         CompressDialog: () => null,
         RemoteIndicator: () => null,
     };

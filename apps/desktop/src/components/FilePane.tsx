@@ -11,6 +11,8 @@ import {
   PathBreadcrumb,
   DeviceBar,
   CreateDirDialog,
+  DeleteConfirmDialog,
+  DELETE_TO_TRASH,
   CompressDialog,
   RemoteIndicator,
   joinPath,
@@ -25,6 +27,7 @@ import {
   compressFiles,
 } from "../api/archive-bridge";
 import { useFileOps } from "../hooks/useFileOps";
+import { useFilePaneCommands } from "../hooks/useFilePaneCommands";
 import { useKeyboardNav } from "../hooks/useKeyboardNav";
 import type { QuickSearchState } from "../hooks/useKeyboardNav";
 import { openViewer } from "../app/viewerSlice";
@@ -127,6 +130,10 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
   const [tableHeight, setTableHeight] = useState<number>(400);
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [showCreateDir, setShowCreateDir] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    paths: string[];
+    preferPermanent: boolean;
+  } | null>(null);
   const [showCompress, setShowCompress] = useState(false);
   const [renamingIndex, setRenamingIndex] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -176,7 +183,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
   );
 
   /* ---- 键盘导航 hook ---- */
-  const { cursorIndex, setCursorIndex, isFocused, quickSearch, handleKeyDown } =
+  const { cursorIndex, setCursorIndex, isFocused, quickSearch } =
     useKeyboardNav({
       paneIndex,
       entries: visibleEntries,
@@ -225,14 +232,8 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       },
       onDelete: (useTrash) => {
         const paths = getSelectedPaths(cursorIndex);
-        if (paths.length > 0) {
-          const msg = useTrash
-            ? `移到回收站 ${paths.length} 个项目？`
-            : `永久删除 ${paths.length} 个项目？此操作不可恢复。`;
-          if (window.confirm(msg)) {
-            doDelete(paths, useTrash);
-          }
-        }
+        if (paths.length === 0) return;
+        setDeleteConfirm({ paths, preferPermanent: !useTrash });
       },
       onCreateDir: () => {
         setShowCreateDir(true);
@@ -251,6 +252,16 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       },
       containerRef,
     });
+
+  useFilePaneCommands({
+    paneIndex,
+    onCreateDir: () => setShowCreateDir(true),
+    onDelete: (useTrash) => {
+      const paths = getSelectedPaths(cursorIndex);
+      if (paths.length === 0) return;
+      setDeleteConfirm({ paths, preferPermanent: !useTrash });
+    },
+  });
 
   /* ---- 表格高度自适应 ---- */
   useEffect(() => {
@@ -498,7 +509,23 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
     ? "ring-2 ring-teal-500 dark:ring-teal-400"
     : "ring-1 ring-gray-300 dark:ring-gray-600";
 
-  /* ---- 点击窗格任意位置时激活 ---- */
+  /* ---- 点击窗格任意位置时激活并获取键盘焦点 ---- */
+  const handlePaneMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target.closest(
+          "input, textarea, button, [contenteditable='true'], [role='dialog']"
+        )
+      ) {
+        return;
+      }
+      dispatch(setFocusedPane(paneIndex));
+      containerRef.current?.focus({ preventScroll: true });
+    },
+    [dispatch, paneIndex]
+  );
+
   const handleFocus = useCallback(() => {
     if (!isFocused) {
       dispatch(setFocusedPane(paneIndex));
@@ -510,7 +537,8 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       ref={containerRef}
       className={`flex flex-col h-full outline-none rounded transition-shadow ${focusRingCls}`}
       tabIndex={0}
-      onKeyDown={handleKeyDown}
+      data-testid={`file-pane-${paneIndex}`}
+      onMouseDown={handlePaneMouseDown}
       onFocus={handleFocus}
     >
       {layoutConfig.showDriveButtons && (
@@ -576,6 +604,30 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
           </span>
         )}
         <span className="ml-auto flex gap-1">
+          {!isInArchive && !isRemote && (
+            <>
+              <button
+                type="button"
+                className="px-2 py-0.5 rounded text-xs bg-teal-600 hover:bg-teal-700 text-white transition-colors"
+                title="新建文件夹 (F7)"
+                onClick={() => setShowCreateDir(true)}
+              >
+                新建文件夹
+              </button>
+              <button
+                type="button"
+                className="px-2 py-0.5 rounded text-xs bg-amber-500 hover:bg-amber-600 text-white transition-colors"
+                title="删除 (F8)"
+                onClick={() => {
+                  const paths = getSelectedPaths(cursorIndex);
+                  if (paths.length === 0) return;
+                  setDeleteConfirm({ paths, preferPermanent: false });
+                }}
+              >
+                删除
+              </button>
+            </>
+          )}
           {/* 归档内 F5 提取按钮 */}
           {isInArchive && (
             <button
@@ -614,7 +666,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
         </span>
       </div>
 
-      {/* F7 新建文件夹对话框 */}
+      {/* F7 新建文件夹 */}
       {showCreateDir && (
         <CreateDirDialog
           currentPath={currentPath}
@@ -623,6 +675,22 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
             setShowCreateDir(false);
           }}
           onCancel={() => setShowCreateDir(false)}
+        />
+      )}
+
+      {/* F8 / Del 删除确认 */}
+      {deleteConfirm && (
+        <DeleteConfirmDialog
+          paths={deleteConfirm.paths}
+          preferPermanent={deleteConfirm.preferPermanent}
+          onConfirm={(choice) => {
+            doDelete(
+              deleteConfirm.paths,
+              choice === DELETE_TO_TRASH
+            );
+            setDeleteConfirm(null);
+          }}
+          onCancel={() => setDeleteConfirm(null)}
         />
       )}
 

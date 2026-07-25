@@ -7,12 +7,29 @@ import desktopDevPort from "./config/desktop-dev-port.json";
 const DEV_PORT = desktopDevPort.port;
 
 const host = process.env.TAURI_DEV_HOST;
+const e2eMock = process.env.VITE_E2E_MOCK === "true";
 
 // https://vitejs.dev/config/
 export default defineConfig({
     resolve: {
         alias: {
             "@": path.join(__dirname, "src"),
+            ...(e2eMock
+                ? {
+                      "@tauri-apps/api/core": path.join(
+                          __dirname,
+                          "src/e2e/mock-tauri-core.ts"
+                      ),
+                      "@tauri-apps/api/event": path.join(
+                          __dirname,
+                          "src/e2e/mock-tauri-event.ts"
+                      ),
+                      "@tauri-apps/api/window": path.join(
+                          __dirname,
+                          "src/e2e/mock-tauri-window.ts"
+                      ),
+                  }
+                : {}),
         },
     },
     plugins: [react()],

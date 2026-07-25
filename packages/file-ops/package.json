@@ -1,0 +1,24 @@
+{
+  "name": "@explorasa/file-ops",
+  "version": "0.1.0",
+  "description": "Pure file-operation utilities (paths, startup fallbacks) — no React/Tauri",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "jest",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.3.4",
+    "typescript": "^5"
+  }
+}
