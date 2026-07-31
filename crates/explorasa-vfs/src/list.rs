@@ -34,9 +34,9 @@ fn list_local(path: &Path) -> Result<Vec<VfsEntry>, VfsError> {
     let parent_display = path.to_string_lossy().to_string();
     let mut entries = Vec::new();
 
-    for item in fs::read_dir(path).map_err(|e| VfsError::io(e))? {
-        let item = item.map_err(|e| VfsError::io(e))?;
-        let meta = item.metadata().map_err(|e| VfsError::io(e))?;
+    for item in fs::read_dir(path).map_err(VfsError::io)? {
+        let item = item.map_err(VfsError::io)?;
+        let meta = item.metadata().map_err(VfsError::io)?;
         let name = item.file_name().to_string_lossy().to_string();
         let child_path = path.join(&name).to_string_lossy().to_string();
         let mtime = meta

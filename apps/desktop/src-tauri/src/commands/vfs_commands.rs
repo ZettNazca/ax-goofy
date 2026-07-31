@@ -104,6 +104,8 @@ fn format_label(fmt: ArchiveFormat) -> &'static str {
         ArchiveFormat::TarBz2 => "tar.bz2",
         ArchiveFormat::TarXz => "tar.xz",
         ArchiveFormat::Tar => "tar",
+        ArchiveFormat::SevenZ => "7z",
+        ArchiveFormat::Rar => "rar",
     }
 }
 
@@ -240,6 +242,16 @@ fn dispatch_compress(
     if sources.is_empty() {
         return Err("未指定要压缩的文件".to_string());
     }
+    if !format.supports_compress_create() {
+        return Err("不支持的压缩格式".to_string());
+    }
+    if dest_archive.exists() {
+        if let Ok(existing) = explorasa_archive::detect_format(dest_archive) {
+            if !existing.supports_append() {
+                return Err("不能向只读归档文件追加内容（7z/rar 请新建归档）".to_string());
+            }
+        }
+    }
     if let Some(parent) = dest_archive.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -334,6 +346,43 @@ mod tests {
     }
 
     #[test]
+    fn list_vfs_archive_7z() {
+        let tmp = TempDir::new().unwrap();
+        let src = tmp.path().join("src");
+        std::fs::create_dir_all(src.join("docs")).unwrap();
+        std::fs::write(src.join("docs/readme.txt"), "7z").unwrap();
+        let archive = tmp.path().join("pkg.7z");
+        sevenz_rust2::compress_to_path(&src, &archive).unwrap();
+
+        let display = archive.to_string_lossy().to_string();
+        let entries = list_vfs_impl(&display, None).unwrap();
+        assert!(entries.iter().any(|e| e.name == "docs" && e.is_directory));
+    }
+
+    #[test]
+    fn list_vfs_archive_rar() {
+        use rars::rar15_40::{write_stored_archive, StoredEntry, WriterOptions};
+
+        let tmp = TempDir::new().unwrap();
+        let entries = [StoredEntry {
+            name: b"docs/readme.txt",
+            data: b"rar",
+            file_time: 0x5a21_0000,
+            file_attr: 0x20,
+            host_os: 3,
+            password: None,
+            file_comment: None,
+        }];
+        let bytes = write_stored_archive(&entries, WriterOptions::default()).unwrap();
+        let archive = tmp.path().join("pkg.rar");
+        std::fs::write(&archive, bytes).unwrap();
+
+        let display = archive.to_string_lossy().to_string();
+        let listed = list_vfs_impl(&display, None).unwrap();
+        assert!(listed.iter().any(|e| e.name == "docs" && e.is_directory));
+    }
+
+    #[test]
     fn extract_via_plan_operation() {
         let tmp = TempDir::new().unwrap();
         let src = tmp.path().join("hello.txt");
@@ -356,13 +405,37 @@ mod tests {
     }
 
     #[test]
+    fn extract_selective_via_plan_operation() {
+        let tmp = TempDir::new().unwrap();
+        let a = tmp.path().join("a.txt");
+        let b = tmp.path().join("b.txt");
+        std::fs::write(&a, "A").unwrap();
+        std::fs::write(&b, "B").unwrap();
+        let archive = tmp.path().join("pkg.zip");
+        create_zip(&[a, b], &archive).unwrap();
+
+        let src_a = format!("{}/a.txt", archive.to_string_lossy());
+        let src_b = format!("{}/b.txt", archive.to_string_lossy());
+        let dest = tmp.path().join("out");
+        let plan = plan_operation(
+            &[PathBuf::from(src_a), PathBuf::from(src_b)],
+            &dest,
+            VfsOperation::Copy,
+        );
+        execute_operation_plan(plan).unwrap();
+        assert_eq!(std::fs::read_to_string(dest.join("a.txt")).unwrap(), "A");
+        assert_eq!(std::fs::read_to_string(dest.join("b.txt")).unwrap(), "B");
+        assert!(!dest.join("c.txt").exists());
+    }
+
+    #[test]
     fn compress_via_plan_operation() {
         let tmp = TempDir::new().unwrap();
         let src = tmp.path().join("a.txt");
         std::fs::write(&src, "data").unwrap();
         let archive = tmp.path().join("out.zip");
         let plan = plan_operation(
-            &[src.clone()],
+            std::slice::from_ref(&src),
             &archive,
             VfsOperation::Compress,
         );

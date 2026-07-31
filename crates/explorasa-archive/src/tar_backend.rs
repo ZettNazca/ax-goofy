@@ -366,7 +366,7 @@ mod tests {
         header.set_entry_type(tar::EntryType::Symlink);
         header.set_size(0);
         header.set_cksum();
-        builder.append(&mut header, &[] as &[u8]).unwrap();
+        builder.append(&header, &[] as &[u8]).unwrap();
         builder.into_inner().unwrap();
 
         assert!(matches!(

@@ -1,5 +1,11 @@
 //! 虚拟路径内条目名与子目录判定。
 
+use std::path::PathBuf;
+
+use walkdir::WalkDir;
+
+use crate::error::ArchiveError;
+
 /// 从归档内完整路径取最后一级显示名。
 pub fn entry_display_name(full_path: &str) -> String {
     let trimmed = full_path.trim_end_matches('/');
@@ -23,6 +29,39 @@ pub fn is_direct_child(entry_path: &str, inner_dir: &str) -> bool {
 
     let relative = &normalized[prefix.len()..];
     !relative.is_empty() && !relative.contains('/')
+}
+
+/// 将压缩源展开为 `(归档内相对路径, 磁盘路径)`（与 ZIP 创建逻辑对齐）。
+pub fn collect_compress_sources(
+    sources: &[PathBuf],
+) -> Result<Vec<(String, PathBuf)>, ArchiveError> {
+    let mut out = Vec::new();
+    for source in sources {
+        if source.is_dir() {
+            let base = source.parent().unwrap_or(source.as_path());
+            for entry in WalkDir::new(source).min_depth(1) {
+                let entry = entry.map_err(|e| ArchiveError::io(e.to_string()))?;
+                let path = entry.path();
+                if path.is_dir() {
+                    continue;
+                }
+                let archive_name = path
+                    .strip_prefix(base)
+                    .map_err(|e| ArchiveError::other(e.to_string()))?
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push((archive_name, path.to_path_buf()));
+            }
+        } else {
+            let name = source
+                .file_name()
+                .ok_or_else(|| ArchiveError::other(format!("无效源路径: {}", source.display())))?
+                .to_string_lossy()
+                .to_string();
+            out.push((name, source.clone()));
+        }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
