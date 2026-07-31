@@ -15,7 +15,22 @@
 | RFC-031 | ✅ 完成 | 见 **§ RFC-031**；归档于 `.spec/rfc/completed/` |
 | RFC-032 | ✅ 完成 | 见 **§ RFC-032**；归档于 `.spec/rfc/completed/` |
 | RFC-033 | 🔨 进行中 | 见 **§ RFC-033** |
+| RFC-034 | 🔨 进行中 | 见 **§ RFC-034** |
 | RFC-019 | ✅ V3 | S3/S4 待开始 |
+
+---
+
+## RFC-034: Drag-and-Drop Shift-to-Move Modifier Parity
+
+**状态**: 🔨 进行中（与 `ROADMAP.md` 一致）  
+**规格**: `.spec/rfc/034-drag-and-drop-shift-to-move-modifier-parity.md`
+
+### 检查清单
+
+- [ ] `ResizableTable.tsx` onSelectStart/onMouseDown 阻断 Shift 拖拽限制
+- [ ] `filePaneDropAction.ts` 重构 moveOnDrop 修饰键判定
+- [ ] `filePaneDropModifiers.test.ts` 补全测试覆盖
+- [ ] Jest 测试 `pnpm --filter @explorasa/desktop test` 全绿
 
 ---
 

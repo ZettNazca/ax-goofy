@@ -42,9 +42,10 @@
 | Phase 7 | RFC-028 | Sync & Compare Advanced | ⏳ 待开始 | 目录↔ZIP 同步、可编辑 diff |
 | Phase 7 | RFC-029 | TC Button Bar & User Macros | ⏳ 待开始 | 用户按钮栏、宏变量 |
 | Phase 8 | RFC-030 | Plugin & Lister Ecosystem | ⏸️ Deferred | 插件生态；无时间表，TC parity 不依赖 |
-| Phase 8 | RFC-031 | Single Instance Execution & Argument Forwarding | ✅ 完成 | 单实例 + 聚焦 + CLI 路径转发 |
 | Phase 6 | RFC-032 | Custom Title Bar & App Shell Layout | ✅ 完成 | `AppShell`/`CustomTitleBar`；见 layout skill |
 | Phase 8 | RFC-033 | Auto-Updater & GitHub Release Pipeline | 🔨 进行中 | macOS/Linux 优先；CI 签名 + GitHub Releases |
+| Phase 6 | RFC-034 | Drag-and-Drop Shift-to-Move Modifier Parity | 🔨 进行中 | 拖拽起拖判定与 Shift 放下修饰键识别 |
+
 
 ## TC Parity 缺口映射（RFC-016～030）
 
@@ -103,7 +104,8 @@
 | 3 | **RFC-027 P0** | 文件属性、递归目录大小（从 Phase 7 提前） | ⏳ |
 | 4 | **RFC-017 P0** | 重复文件查找 → 批量删除工作流 | ⏳ |
 | 5 | **RFC-022 P2** | 窗格/标签间拖放复制·移动 | 🔨 **窗格间已落地**；标签间 ⏳ |
-| 6 | **RFC-028** | 目录↔ZIP 同步、空目录同步（依赖 RFC-019 **P1**） | ⏳ |
+| 6 | **RFC-034** | Shift 拖放修饰键与起拖判定修复 | 🔨 进行中 |
+| 7 | **RFC-028** | 目录↔ZIP 同步、空目录同步（依赖 RFC-019 **P1**） | ⏳ |
 
 **已知缺口（无独立 RFC，并入上表或 RFC-022）**
 

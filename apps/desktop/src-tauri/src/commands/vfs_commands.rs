@@ -1,0 +1,372 @@
+//! VFS IPC — `list_vfs`（G15）、`plan_operation` dispatch（G11）。
+
+use std::path::{Path, PathBuf};
+
+use explorasa_archive::{
+    create_backend_for_format, open_backend, ArchiveEntry, ArchiveFormat, ArchiveReader,
+    ArchiveWriter,
+};
+use explorasa_core_ops::FileOpType;
+use explorasa_vfs::{
+    capabilities, list as vfs_list, parse_path, plan_operation,
+    OperationPlan, VfsCaps, VfsEntry, VfsOperation, VfsPath, REMOTE_PREFIX,
+};
+use serde::Serialize;
+use tauri::State;
+
+use crate::commands::remote_commands::{list_remote_entries, RemoteEntry, RemoteSessionStore};
+
+// ---------------------------------------------------------------------------
+// DTO（IPC / 前端契约）
+// ---------------------------------------------------------------------------
+
+/// 统一列表行（V2 `list_vfs`）。
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VfsEntryDto {
+    pub name: String,
+    pub is_directory: bool,
+    pub size: Option<u64>,
+    pub mtime: Option<f64>,
+    pub child_path: String,
+    pub archive_inner: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VfsCapsDto {
+    pub list: bool,
+    pub read: bool,
+    pub write: bool,
+    pub delete: bool,
+    pub mkdir: bool,
+    pub drag_source: bool,
+    pub drag_target: bool,
+    pub extract_to_local: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum OperationPlanDto {
+    FileOps {
+        #[serde(rename = "type")]
+        op_type: String,
+        sources: Vec<String>,
+        dest: String,
+    },
+    ExtractArchive {
+        archive: String,
+        inner_entries: Vec<String>,
+        dest: String,
+    },
+    Compress {
+        sources: Vec<String>,
+        dest_archive: String,
+        format: String,
+    },
+    Unsupported {
+        reason: String,
+    },
+}
+
+impl From<VfsEntry> for VfsEntryDto {
+    fn from(e: VfsEntry) -> Self {
+        Self {
+            name: e.name,
+            is_directory: e.is_directory,
+            size: e.size,
+            mtime: e.mtime.map(|m| m as f64),
+            child_path: e.child_path,
+            archive_inner: e.archive_inner,
+        }
+    }
+}
+
+impl From<VfsCaps> for VfsCapsDto {
+    fn from(c: VfsCaps) -> Self {
+        Self {
+            list: c.list,
+            read: c.read,
+            write: c.write,
+            delete: c.delete,
+            mkdir: c.mkdir,
+            drag_source: c.drag_source,
+            drag_target: c.drag_target,
+            extract_to_local: c.extract_to_local,
+        }
+    }
+}
+
+fn format_label(fmt: ArchiveFormat) -> &'static str {
+    match fmt {
+        ArchiveFormat::Zip => "zip",
+        ArchiveFormat::TarGz => "tar.gz",
+        ArchiveFormat::TarBz2 => "tar.bz2",
+        ArchiveFormat::TarXz => "tar.xz",
+        ArchiveFormat::Tar => "tar",
+    }
+}
+
+pub fn operation_plan_to_dto(plan: OperationPlan) -> OperationPlanDto {
+    match plan {
+        OperationPlan::FileOps { op, sources, dest } => {
+            let op_type = match op {
+                FileOpType::Copy => "copy",
+                FileOpType::Move => "move",
+                FileOpType::Delete => "delete",
+            }
+            .to_string();
+            OperationPlanDto::FileOps {
+                op_type,
+                sources: sources
+                    .iter()
+                    .map(|p| p.to_string_lossy().to_string())
+                    .collect(),
+                dest: dest.to_string_lossy().to_string(),
+            }
+        }
+        OperationPlan::ExtractArchive {
+            archive,
+            inner_entries,
+            dest,
+        } => OperationPlanDto::ExtractArchive {
+            archive: archive.to_string_lossy().to_string(),
+            inner_entries,
+            dest: dest.to_string_lossy().to_string(),
+        },
+        OperationPlan::Compress {
+            sources,
+            dest_archive,
+            format,
+        } => OperationPlanDto::Compress {
+            sources: sources
+                .iter()
+                .map(|p| p.to_string_lossy().to_string())
+                .collect(),
+            dest_archive: dest_archive.to_string_lossy().to_string(),
+            format: format_label(format).to_string(),
+        },
+        OperationPlan::Unsupported { reason } => OperationPlanDto::Unsupported { reason },
+    }
+}
+
+fn remote_entry_to_vfs(session_id: &str, parent_remote: &str, entry: RemoteEntry) -> VfsEntryDto {
+    let parent = parent_remote.trim_end_matches('/');
+    let child_remote = if parent.is_empty() || parent == "/" {
+        format!("/{}", entry.name)
+    } else {
+        format!("{}/{}", parent, entry.name)
+    };
+    VfsEntryDto {
+        name: entry.name,
+        is_directory: entry.is_directory,
+        size: if entry.is_directory {
+            None
+        } else {
+            Some(entry.size)
+        },
+        mtime: entry.mtime,
+        child_path: format!("{REMOTE_PREFIX}{session_id}{child_remote}"),
+        archive_inner: None,
+    }
+}
+
+/// 核心列表逻辑（可单测；G15 Remote 分支）。
+pub fn list_vfs_impl(
+    path: &str,
+    remote_store: Option<&RemoteSessionStore>,
+) -> Result<Vec<VfsEntryDto>, String> {
+    let vfs = parse_path(path).map_err(|e| e.to_string())?;
+
+    if let VfsPath::Remote {
+        session_id,
+        remote_path,
+    } = &vfs
+    {
+        let store = remote_store.ok_or_else(|| "远程列表需要会话存储".to_string())?;
+        let entries = list_remote_entries(store, session_id, remote_path)?;
+        return Ok(entries
+            .into_iter()
+            .map(|e| remote_entry_to_vfs(session_id, remote_path, e))
+            .collect());
+    }
+
+    vfs_list(&vfs)
+        .map_err(|e| e.to_string())
+        .map(|rows| rows.into_iter().map(VfsEntryDto::from).collect())
+}
+
+/// 执行 `plan_operation` 结果（G11 dispatch）。
+pub fn execute_operation_plan(plan: OperationPlan) -> Result<(), String> {
+    match plan {
+        OperationPlan::FileOps { .. } => Err("FileOps 应使用 copy_files / move_files".to_string()),
+        OperationPlan::ExtractArchive {
+            archive,
+            inner_entries,
+            dest,
+        } => dispatch_extract(&archive, &dest, inner_entries),
+        OperationPlan::Compress {
+            sources,
+            dest_archive,
+            format,
+        } => dispatch_compress(&sources, &dest_archive, format),
+        OperationPlan::Unsupported { reason } => Err(reason),
+    }
+}
+
+fn dispatch_extract(
+    archive: &Path,
+    dest: &Path,
+    inner_entries: Vec<String>,
+) -> Result<(), String> {
+    if !archive.exists() {
+        return Err(format!("归档文件不存在: {}", archive.display()));
+    }
+    std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
+    let backend = open_backend(archive).map_err(|e| e.to_string())?;
+    let entries_ref = if inner_entries.is_empty() {
+        None
+    } else {
+        Some(inner_entries.as_slice())
+    };
+    backend.extract(dest, entries_ref).map_err(|e| e.to_string())
+}
+
+fn dispatch_compress(
+    sources: &[PathBuf],
+    dest_archive: &Path,
+    format: ArchiveFormat,
+) -> Result<(), String> {
+    if sources.is_empty() {
+        return Err("未指定要压缩的文件".to_string());
+    }
+    if let Some(parent) = dest_archive.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let backend = create_backend_for_format(format, dest_archive).map_err(|e| e.to_string())?;
+    backend
+        .create(sources, dest_archive)
+        .map_err(|e| e.to_string())
+}
+
+/// `VfsEntry` → 旧版 `ArchiveEntry`（过渡 IPC）。
+pub fn vfs_entry_to_archive_entry(e: &VfsEntryDto) -> ArchiveEntry {
+    ArchiveEntry {
+        name: e.name.clone(),
+        path: e
+            .archive_inner
+            .clone()
+            .unwrap_or_else(|| e.name.clone()),
+        size: e.size.unwrap_or(0),
+        compressed_size: e.size.unwrap_or(0),
+        is_directory: e.is_directory,
+        mtime: e.mtime,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tauri commands
+// ---------------------------------------------------------------------------
+
+/// 统一虚拟路径列表（Local / Archive / Remote）。
+#[tauri::command]
+pub fn list_vfs(
+    path: String,
+    store: State<'_, RemoteSessionStore>,
+) -> Result<Vec<VfsEntryDto>, String> {
+    list_vfs_impl(&path, Some(store.inner()))
+}
+
+/// 路径能力位。
+#[tauri::command]
+pub fn get_vfs_capabilities(path: String) -> Result<VfsCapsDto, String> {
+    let vfs = parse_path(&path).map_err(|e| e.to_string())?;
+    Ok(capabilities(&vfs).into())
+}
+
+/// 操作路由（G11）；返回计划 JSON，不执行。
+#[tauri::command]
+pub fn plan_vfs_operation(
+    sources: Vec<String>,
+    dest: String,
+    op: String,
+) -> Result<OperationPlanDto, String> {
+    let sources: Vec<PathBuf> = sources.into_iter().map(PathBuf::from).collect();
+    let vfs_op = match op.to_lowercase().as_str() {
+        "copy" => VfsOperation::Copy,
+        "move" => VfsOperation::Move,
+        "compress" => VfsOperation::Compress,
+        other => return Err(format!("不支持的操作: {}", other)),
+    };
+    Ok(operation_plan_to_dto(plan_operation(
+        &sources,
+        Path::new(&dest),
+        vfs_op,
+    )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use explorasa_archive::create_zip;
+    use tempfile::TempDir;
+
+    #[test]
+    fn list_vfs_local_directory() {
+        let tmp = TempDir::new().unwrap();
+        std::fs::write(tmp.path().join("a.txt"), "x").unwrap();
+        let entries = list_vfs_impl(&tmp.path().to_string_lossy(), None).unwrap();
+        assert!(entries.iter().any(|e| e.name == "a.txt"));
+    }
+
+    #[test]
+    fn list_vfs_archive_root() {
+        let tmp = TempDir::new().unwrap();
+        let src = tmp.path().join("hello.txt");
+        std::fs::write(&src, "hi").unwrap();
+        let archive = tmp.path().join("pkg.zip");
+        create_zip(&[src], &archive).unwrap();
+
+        let display = archive.to_string_lossy().to_string();
+        let entries = list_vfs_impl(&display, None).unwrap();
+        assert!(entries.iter().any(|e| e.name == "hello.txt"));
+        assert!(entries[0].archive_inner.is_some());
+    }
+
+    #[test]
+    fn extract_via_plan_operation() {
+        let tmp = TempDir::new().unwrap();
+        let src = tmp.path().join("hello.txt");
+        std::fs::write(&src, "Hello").unwrap();
+        let archive = tmp.path().join("pkg.zip");
+        create_zip(&[src], &archive).unwrap();
+
+        let display = format!("{}/hello.txt", archive.to_string_lossy());
+        let dest = tmp.path().join("out");
+        let plan = plan_operation(
+            &[PathBuf::from(display)],
+            &dest,
+            VfsOperation::Copy,
+        );
+        execute_operation_plan(plan).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dest.join("hello.txt")).unwrap(),
+            "Hello"
+        );
+    }
+
+    #[test]
+    fn compress_via_plan_operation() {
+        let tmp = TempDir::new().unwrap();
+        let src = tmp.path().join("a.txt");
+        std::fs::write(&src, "data").unwrap();
+        let archive = tmp.path().join("out.zip");
+        let plan = plan_operation(
+            &[src.clone()],
+            &archive,
+            VfsOperation::Compress,
+        );
+        execute_operation_plan(plan).unwrap();
+        assert!(archive.exists());
+    }
+}
