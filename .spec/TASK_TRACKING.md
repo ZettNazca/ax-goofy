@@ -15,6 +15,7 @@
 | RFC-031 | ✅ 完成 | 见 **§ RFC-031**；归档于 `.spec/rfc/completed/` |
 | RFC-032 | ✅ 完成 | 见 **§ RFC-032**；归档于 `.spec/rfc/completed/` |
 | RFC-033 | 🔨 进行中 | 见 **§ RFC-033** |
+| RFC-019 | ✅ V3 | S3/S4 待开始 |
 
 ---
 
@@ -121,11 +122,11 @@
 | 序 | RFC | P0/P1 | 状态 |
 |----|-----|-------|------|
 | **1** | RFC-016 | P1 审计日志 + 撤销/autorename 路径对齐 | ✅ **(DONE)** |
-| 2 | RFC-019 | 归档格式扩展 | ⏳ **(CURRENT)** |
+| 2 | RFC-019 | 归档 V0→V3 + S3/S4 + P1 | ✅ **V3**（S3/S4 待开始） |
 | 3 | RFC-027 | P0 属性 + 目录大小 | ⏳ |
 | 4 | RFC-017 | P0 重复文件查找 | ⏳ |
 | 5 | RFC-022 | P2 拖放复制/移动 | 🔨 **窗格间已落地** |
-| 6 | RFC-028 | 目录↔ZIP 同步 | ⏳ |
+| 6 | RFC-028 | 目录↔ZIP 同步（依赖 RFC-019 P1） | ⏳ |
 
 **无 RFC 编号缺口**: 文件列表右键菜单（复制/剪切/删除/重命名）— 建议在 RFC-016 P1 后、RFC-019 前或并入 RFC-022 前的小冲刺。
 
@@ -135,6 +136,30 @@
 - [x] 撤销栈路径与冲突 `autorename` 实际落盘路径对齐（`FileOpResult.transfers`）
 - [x] Rust 单测 + Jest 撤销路径对齐测试
 - [ ] 可选：文件列表右键菜单（若本冲刺纳入）
+
+---
+
+## RFC-019: Archive Format Parity
+
+**状态**: ✅ **V3 完成**（2026-07-27）；下一冲刺 **S3**（7z 只读）  
+**当前冲刺**: sevenz crate spike → S3 backend
+
+### 切片检查清单（crate-first）
+
+- [x] **V2** `list_vfs` + G11 + `vfs-bridge.ts`
+- [x] **V3** UI + E2E J1–J3、J6 ← **完成 2026-07-27**
+- [ ] **S3** 7Z（sevenz spike）← **当前**
+- [ ] **S4** RAR + license
+- [ ] **P1** 互拷 + 追加（autorename）
+- [ ] **P2** 嵌套 / 加密 / 分卷（未排期）
+
+### Spike / 门禁台账
+
+| 项 | 时机 | 记录位置 |
+|----|------|----------|
+| `explorasa-vfs` crate 骨架 | V1 开工前 | 根 `Cargo.toml` workspace |
+| sevenz crate 选型 | S3 开工前 ≤2 天 | 本文件 + RFC §后端选型 |
+| RAR license | S4 开工前 | TASK_TRACKING |
 
 ---
 

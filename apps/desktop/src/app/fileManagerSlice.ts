@@ -1,9 +1,5 @@
 import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
-import { listDir } from "../api/tauri-bridge";
-import { parseVirtualPath, listArchive } from "../api/archive-bridge";
-import type { ArchiveEntry } from "../api/archive-bridge";
-import { isRemotePath, parseRemotePath, listRemoteDir } from "../api/remote-bridge";
-import type { RemoteEntry } from "../api/remote-bridge";
+import { listVfs, vfsEntryToFileEntry } from "../api/vfs-bridge";
 
 interface FileEntry {
     name: string;
@@ -32,21 +28,6 @@ const initialState: FileManagerState = {
     activePaneIndex: 0,
 };
 
-/** 将归档条目映射为统一的 FileEntry 格式 */
-const archiveEntryToFileEntry = (ae: ArchiveEntry): FileEntry => ({
-    name: ae.name,
-    isDirectory: ae.isDirectory,
-    size: ae.size || undefined,
-    compressedSize: ae.compressedSize || undefined,
-});
-
-/** 将远程条目映射为统一的 FileEntry 格式 */
-const remoteEntryToFileEntry = (re: RemoteEntry): FileEntry => ({
-    name: re.name,
-    isDirectory: re.isDirectory,
-    size: re.size || undefined,
-});
-
 export const fetchDirectory = createAsyncThunk(
     "fileManager/fetchDirectory",
     async (
@@ -55,23 +36,8 @@ export const fetchDirectory = createAsyncThunk(
     ) => {
         let entries: FileEntry[];
 
-        // 优先判断远程路径（remote://sessionId/path）
-        const remoteParsed = parseRemotePath(path);
-        if (remoteParsed) {
-            const remoteEntries = await listRemoteDir(
-                remoteParsed.sessionId,
-                remoteParsed.remotePath
-            );
-            entries = remoteEntries.map(remoteEntryToFileEntry);
-        } else {
-            const vp = parseVirtualPath(path);
-            if (vp.isArchive) {
-                const archiveEntries = await listArchive(vp.archivePath, vp.innerDir);
-                entries = archiveEntries.map(archiveEntryToFileEntry);
-            } else {
-                entries = await listDir(path);
-            }
-        }
+        const rows = await listVfs(path);
+        entries = rows.map(vfsEntryToFileEntry);
 
         dispatch(setPanePath({ paneIndex, path }));
         dispatch(setPaneEntries({ paneIndex, entries }));

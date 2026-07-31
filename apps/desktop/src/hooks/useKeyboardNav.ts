@@ -27,6 +27,8 @@ interface FileEntry {
   isDirectory: boolean;
   size?: number;
   mtime?: number;
+  childPath?: string;
+  archiveInner?: string;
 }
 
 /** Hook 配置 */
@@ -40,8 +42,8 @@ export interface UseKeyboardNavOptions {
   selectedRowKeys: React.Key[];
   /** 更新选中项回调 */
   onSelectionChange: (keys: React.Key[]) => void;
-  /** 进入子目录回调（传入目录名） */
-  onNavigateToDir: (dirName: string) => void;
+  /** 进入子目录回调（优先 `childPath`） */
+  onNavigateToDir: (dirName: string, childPath?: string) => void;
   /** 返回上级目录回调 */
   onNavigateToParent: () => void;
   /** 当前正在重命名的行索引（跳过键盘事件） */
@@ -61,7 +63,7 @@ export interface UseKeyboardNavOptions {
   /** F4 外部编辑器打开回调（传入文件完整路径） */
   onOpenExternal?: (filePath: string) => void;
   /** Enter 进入归档文件回调（传入文件名） */
-  onNavigateToArchive?: (fileName: string) => void;
+  onNavigateToArchive?: (fileName: string, childPath?: string) => void;
   /** Ctrl+M 批量重命名回调 */
   onMultiRename?: () => void;
   /** 窗格容器 DOM ref（用于 focus/scrollIntoView） */
@@ -480,9 +482,9 @@ export function useKeyboardNav({
           }
           const entry = entries[cursorIndex];
           if (entry?.isDirectory) {
-            onNavigateToDir(entry.name);
+            onNavigateToDir(entry.name, entry.childPath);
           } else if (entry && isArchiveFile(entry.name) && onNavigateToArchive) {
-            onNavigateToArchive(entry.name);
+            onNavigateToArchive(entry.name, entry.childPath);
           }
           break;
         }

@@ -78,6 +78,14 @@ jest.mock("../../api/remote-bridge", () => ({
   isRemotePath: jest.fn(() => false),
 }));
 
+jest.mock("../../api/vfs-bridge", () => {
+  const actual = jest.requireActual("../../api/vfs-bridge");
+  return {
+    ...actual,
+    getVfsCapsSync: jest.fn(actual.getVfsCapsSync),
+  };
+});
+
 jest.mock("../store", () => {
   const { configureStore } = jest.requireActual("@reduxjs/toolkit");
   const tabsReducer = jest.requireActual("../tabsSlice").default;
@@ -371,19 +379,37 @@ describe("filePaneDrop regression", () => {
   });
 
   describe("disabled targets", () => {
-    it("resolveFilePaneDropTarget rejects remote path", () => {
-      const { isRemotePath } = jest.requireMock("../../api/remote-bridge") as {
-        isRemotePath: jest.Mock;
+    it("resolveFilePaneDropTarget rejects archive inner path", () => {
+      const { getVfsCapsSync } = jest.requireMock("../../api/vfs-bridge") as {
+        getVfsCapsSync: jest.Mock;
       };
-      isRemotePath.mockReturnValueOnce(true);
+      getVfsCapsSync.mockReturnValueOnce({
+        list: true,
+        read: true,
+        write: false,
+        delete: false,
+        mkdir: false,
+        dragSource: false,
+        dragTarget: false,
+        extractToLocal: true,
+      });
       expect(resolveFilePaneDropTarget(1).enabled).toBe(false);
     });
 
     it("commitFilePaneDrop returns false when target disabled", () => {
-      const { isRemotePath } = jest.requireMock("../../api/remote-bridge") as {
-        isRemotePath: jest.Mock;
+      const { getVfsCapsSync } = jest.requireMock("../../api/vfs-bridge") as {
+        getVfsCapsSync: jest.Mock;
       };
-      isRemotePath.mockReturnValueOnce(true);
+      getVfsCapsSync.mockReturnValueOnce({
+        list: true,
+        read: true,
+        write: false,
+        delete: false,
+        mkdir: false,
+        dragSource: false,
+        dragTarget: false,
+        extractToLocal: true,
+      });
       expect(
         commitFilePaneDrop(
           { sourcePaneIndex: 0, paths: ["/src/a.txt"] },

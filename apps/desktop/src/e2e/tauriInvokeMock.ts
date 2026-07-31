@@ -1,4 +1,11 @@
 import type { FileEntry } from "../api/tauri-bridge";
+import {
+  E2E_ARCHIVE_BAD,
+  E2E_ARCHIVE_INNER,
+  E2E_ARCHIVE_ROOT,
+  E2E_MOCK_ENTRIES,
+  mockListVfs,
+} from "./archiveVfsMock";
 
 export type E2eInvokeRecord = {
   cmd: string;
@@ -31,21 +38,8 @@ function recordE2eInvoke(cmd: string, args?: Record<string, unknown>): void {
   window.__E2E_INVOKE_LOG__ = log;
 }
 
-/** E2E 固定目录列表 */
-export const E2E_MOCK_ENTRIES: FileEntry[] = [
-  { name: "readme.txt", isDirectory: false, size: 128, mtime: 1_700_000_000_000 },
-  { name: "docs", isDirectory: true },
-];
-
-const EMPTY_BOOKMARKS = {
-  version: 1,
-  categories: [{ id: "default", name: "默认", bookmarks: [], sortOrder: 0 }],
-  showBar: false,
-};
-
 /**
  * Playwright / Vite E2E 用 invoke 替身（无 Tauri 壳）。
- * 仅实现启动 FilePane 与 F7/F8 对话框冒烟所需命令。
  */
 export async function e2eInvoke<T>(
   cmd: string,
@@ -53,14 +47,35 @@ export async function e2eInvoke<T>(
 ): Promise<T> {
   recordE2eInvoke(cmd, args);
   switch (cmd) {
+    case "list_vfs": {
+      const path = String(args?.path ?? "/mock/home");
+      return mockListVfs(path) as T;
+    }
     case "list_dir":
       return E2E_MOCK_ENTRIES as T;
+    case "get_vfs_capabilities":
+      return {
+        list: true,
+        read: true,
+        write: true,
+        delete: true,
+        mkdir: true,
+        dragSource: true,
+        dragTarget: true,
+        extractToLocal: false,
+      } as T;
     case "get_home_dir":
       return "/mock/home" as T;
     case "list_drives":
       return [] as T;
     case "load_bookmarks":
-      return EMPTY_BOOKMARKS as T;
+      return {
+        version: 1,
+        categories: [
+          { id: "default", name: "默认", bookmarks: [], sortOrder: 0 },
+        ],
+        showBar: false,
+      } as T;
     case "load_config":
       return {} as T;
     case "load_user_commands":
@@ -74,6 +89,15 @@ export async function e2eInvoke<T>(
     case "copy_files":
     case "move_files":
       return "e2e-mock-file-op" as T;
+    case "plan_vfs_operation":
+      return {
+        kind: "extractArchive",
+        archive: E2E_ARCHIVE_ROOT,
+        innerEntries: ["docs/readme.txt"],
+        dest: "/mock/home/docs",
+      } as T;
+    case "extract_archive":
+      return undefined as T;
     default:
       return undefined as T;
   }
@@ -81,3 +105,5 @@ export async function e2eInvoke<T>(
 
 export const isE2eMockEnabled = (): boolean =>
   import.meta.env.VITE_E2E_MOCK === "true";
+
+export { E2E_ARCHIVE_BAD, E2E_ARCHIVE_INNER, E2E_ARCHIVE_ROOT };

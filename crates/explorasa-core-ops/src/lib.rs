@@ -18,7 +18,7 @@ pub struct ResolvedTransfer {
     pub to: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum FileOpType {
     Copy,
     Move,

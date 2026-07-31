@@ -1,5 +1,4 @@
-import { parseVirtualPath } from "../api/archive-bridge";
-import { isRemotePath } from "../api/remote-bridge";
+import { getVfsCapsSync } from "../api/vfs-bridge";
 import store from "./store";
 import { selectActiveTabPath } from "./tabsSlice";
 import {
@@ -156,11 +155,10 @@ export function resolveFilePaneDropTarget(paneIndex: 0 | 1): {
   enabled: boolean;
 } {
   const destDir = selectActiveTabPath(store.getState(), paneIndex) ?? "";
-  const isRemote = isRemotePath(destDir);
-  const isInArchive = parseVirtualPath(destDir).isArchive;
+  const caps = getVfsCapsSync(destDir);
   return {
     destDir,
-    enabled: Boolean(destDir) && !isRemote && !isInArchive,
+    enabled: Boolean(destDir) && caps.dragTarget,
   };
 }
 

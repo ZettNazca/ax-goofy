@@ -19,13 +19,13 @@ import {
   formatSize,
 } from "@explorasa/ui";
 import type { DeviceInfo } from "@explorasa/ui";
+import type { FileEntry } from "../api/tauri-bridge";
 import { listDrives } from "../api/tauri-bridge";
+import { isArchiveFile, parseVirtualPath, compressFiles } from "../api/archive-bridge";
 import {
-  isArchiveFile,
-  parseVirtualPath,
-  extractArchive,
-  compressFiles,
-} from "../api/archive-bridge";
+  getVfsCapsSync,
+  parentDisplayPath,
+} from "../api/vfs-bridge";
 import { useFileOps } from "../hooks/useFileOps";
 import { useFilePaneDragDrop } from "../hooks/useFilePaneDragDrop";
 import { useFilePaneCommands } from "../hooks/useFilePaneCommands";
@@ -46,11 +46,13 @@ import { removeSession } from "../app/remoteSlice";
 /*  类型                                                               */
 /* ------------------------------------------------------------------ */
 
-interface FileEntry {
+interface FilePaneEntry extends FileEntry {
   name: string;
   isDirectory: boolean;
   size?: number;
   mtime?: number;
+  childPath?: string;
+  archiveInner?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -73,7 +75,7 @@ const globToRegex = (pattern: string): RegExp => {
 
 /** 根据颜色规则匹配文件，返回最高优先级的匹配规则（无匹配返回 undefined） */
 const matchColorRule = (
-  entry: FileEntry,
+  entry: FilePaneEntry,
   rules: ColorRule[]
 ): ColorRule | undefined => {
   const matched = rules.filter((rule) => {
@@ -142,8 +144,10 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
 
   const { doCopy, doMove, doDelete, doRename, doCreateDir } = useFileOps();
 
-  /** 当前路径是否处于归档内部 */
   const currentVP = parseVirtualPath(currentPath);
+  const vfsCaps = getVfsCapsSync(currentPath);
+
+  /** 当前路径是否处于归档内部 */
   const isInArchive = currentVP.isArchive;
 
   /** 当前路径是否为远程路径 */
@@ -155,7 +159,15 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
 
   /** 可见条目（过滤隐藏文件） */
   const visibleEntries = entries.filter(
-    (entry: FileEntry) => !entry.name.startsWith(".")
+    (entry: FilePaneEntry) => !entry.name.startsWith(".")
+  );
+
+  const navigateToPath = useCallback(
+    (nextPath: string) => {
+      if (!nextPath) return;
+      dispatch(fetchDirectoryForTab({ paneIndex, path: nextPath }));
+    },
+    [dispatch, paneIndex]
   );
 
   /** 目录切换时清空选择 */
@@ -176,6 +188,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
         .map((key) => {
           const entry = visibleEntries[key as number];
           if (!entry || !currentPath) return null;
+          if (entry.childPath) return entry.childPath;
           return joinPath(currentPath, entry.name);
         })
         .filter(Boolean) as string[];
@@ -183,7 +196,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
     [selectedRowKeys, visibleEntries, currentPath]
   );
 
-  const dragDropEnabled = !isRemote && !isInArchive;
+  const dragDropEnabled = vfsCaps.dragSource && vfsCaps.dragTarget;
   const {
     rowDraggable,
     isDragOver,
@@ -206,31 +219,27 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
       currentPath: currentPath,
       selectedRowKeys,
       onSelectionChange: setSelectedRowKeys,
-      onNavigateToDir: (dirName) => {
-        if (!currentPath) return;
-        const nextPath = joinPath(currentPath, dirName);
-        dispatch(fetchDirectoryForTab({ paneIndex, path: nextPath }));
+      onNavigateToDir: (dirName, childPath) => {
+        navigateToPath(childPath ?? joinPath(currentPath, dirName));
       },
-      onNavigateToArchive: (fileName) => {
-        if (!currentPath) return;
-        const nextPath = joinPath(currentPath, fileName);
-        dispatch(fetchDirectoryForTab({ paneIndex, path: nextPath }));
+      onNavigateToArchive: (fileName, childPath) => {
+        navigateToPath(childPath ?? joinPath(currentPath, fileName));
       },
       onNavigateToParent: () => {
         if (isRemote && remoteParsed) {
           const remoteParts = remoteParsed.remotePath.split("/").filter(Boolean);
           if (remoteParts.length > 0) {
             const parentRemote = "/" + remoteParts.slice(0, -1).join("/");
-            const parentPath = buildRemotePath(remoteParsed.sessionId, parentRemote || "/");
-            dispatch(fetchDirectoryForTab({ paneIndex, path: parentPath }));
+            const parentPath = buildRemotePath(
+              remoteParsed.sessionId,
+              parentRemote || "/"
+            );
+            navigateToPath(parentPath);
           }
           return;
         }
-        const parts = currentPath.split(/[\\/]/).filter(Boolean);
-        if (parts.length > 1) {
-          const parentPath = "/" + parts.slice(0, -1).join("/");
-          dispatch(fetchDirectoryForTab({ paneIndex, path: parentPath }));
-        }
+        const parent = parentDisplayPath(currentPath);
+        if (parent) navigateToPath(parent);
       },
       renamingIndex,
       onStartRename: (idx) => {
@@ -400,7 +409,8 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
           onClick={() => {
             if (!currentPath) return;
             if (record.isDirectory || nameIsArchive) {
-              const nextPath = joinPath(currentPath, record.name);
+              const nextPath =
+                record.childPath ?? joinPath(currentPath, record.name);
               dispatch(fetchDirectoryForTab({ paneIndex, path: nextPath }));
             }
           }}
@@ -626,6 +636,15 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
           className="flex h-7 shrink-0 items-center surface-statusbar px-4 py-1 text-xs leading-none"
         >
         <span>{entries.length} items, 已选中 {selectedRowKeys.length} 项</span>
+        {activeTab?.vfsError && (
+          <span
+            data-testid="vfs-error"
+            className="ml-2 text-red-500 dark:text-red-400"
+            role="alert"
+          >
+            {activeTab.vfsError}
+          </span>
+        )}
         {isInArchive && (
           <span className="ml-2 text-amber-500 dark:text-amber-400">
             [归档浏览]
@@ -637,7 +656,7 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
           </span>
         )}
         <span className="ml-auto flex gap-1">
-          {!isInArchive && !isRemote && (
+          {!isInArchive && !isRemote && vfsCaps.mkdir && (
             <>
               <button
                 type="button"
@@ -661,35 +680,9 @@ const FilePane: React.FC<{ paneIndex: 0 | 1 }> = ({ paneIndex }) => {
               </button>
             </>
           )}
-          {/* 归档内 F5 提取按钮 */}
-          {isInArchive && (
+          {!isInArchive && !isRemote && selectedRowKeys.length > 0 && (
             <button
-              className="px-2 py-0.5 rounded text-xs bg-teal-500 hover:bg-teal-600 text-white transition-colors"
-              onClick={() => {
-                const destPath = prompt("解压目标路径:", "/tmp");
-                if (!destPath) return;
-                const selected = getSelectedPaths(cursorIndex);
-                const archiveInnerPaths = selected.map((p) => {
-                  const vp = parseVirtualPath(p);
-                  return vp.innerDir || "";
-                }).filter(Boolean);
-                extractArchive(
-                  currentVP.archivePath,
-                  destPath,
-                  archiveInnerPaths.length > 0 ? archiveInnerPaths : undefined
-                ).then(() => {
-                  window.alert("解压完成");
-                }).catch((err) => {
-                  window.alert(`解压失败: ${err}`);
-                });
-              }}
-            >
-              解压
-            </button>
-          )}
-          {/* 压缩按钮（仅在真实目录中且有选中项时显示） */}
-          {!isInArchive && selectedRowKeys.length > 0 && (
-            <button
+              type="button"
               className="px-2 py-0.5 rounded text-xs bg-teal-500 hover:bg-teal-600 text-white transition-colors"
               onClick={() => setShowCompress(true)}
             >

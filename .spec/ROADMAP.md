@@ -30,7 +30,7 @@
 | Phase 6 | RFC-016 | Core File Operations Parity | ✅ P0+P1 已交付 | P1 审计日志 + 撤销路径对齐；右键菜单见缺口表 |
 | Phase 6 | RFC-017 | Search & Duplicate Finder | ⏳ 待开始 | 重复文件、搜索模板、归档内搜索 |
 | Phase 6 | RFC-018 | Quick View & Viewer Parity | ⏳ 待开始 | Ctrl+Q、增强预览、MD/PDF/媒体 |
-| Phase 6 | RFC-019 | Archive Format Parity | ⏳ 待开始 | 7Z/RAR、TAR.BZ2/XZ、归档互拷/追加 |
+| Phase 6 | RFC-019 | Archive Format Parity | ✅ **V3** | S3/S4 待开始 |
 | Phase 6 | RFC-020 | Command Line Parity | ⏳ 待开始 | Tab 补全、外开终端、历史持久化 |
 | Phase 6 | RFC-022 | Customization & Tab Parity | 🔨 进行中 | **P2 窗格间拖放已落地**；P0/P1 缩略图/Git/标签排序待开始 |
 | Phase 6 | RFC-023 | Extended Parity P1 Closure | ✅ P0 已交付 | Tauri E2E 脚本、用户命令条、删除撤销 |
@@ -99,11 +99,11 @@
 | 序 | RFC | 范围 | 状态 |
 |----|-----|------|------|
 | 1 | **RFC-016 P1** | 操作审计 JSONL、撤销路径与 `autorename` 落盘对齐 | ✅ 已交付 |
-| 2 | **RFC-019** | 7Z/RAR 只读、TAR.BZ2/XZ、归档互拷/追加 | ⏳ **下一项** |
+| 2 | **RFC-019** | 归档 + vfs；V0→V3；7z/rar | ✅ **V3**（S3/S4 待开始） |
 | 3 | **RFC-027 P0** | 文件属性、递归目录大小（从 Phase 7 提前） | ⏳ |
 | 4 | **RFC-017 P0** | 重复文件查找 → 批量删除工作流 | ⏳ |
 | 5 | **RFC-022 P2** | 窗格/标签间拖放复制·移动 | 🔨 **窗格间已落地**；标签间 ⏳ |
-| 6 | **RFC-028** | 目录↔ZIP 同步、空目录同步（依赖 RFC-019） | ⏳ |
+| 6 | **RFC-028** | 目录↔ZIP 同步、空目录同步（依赖 RFC-019 **P1**） | ⏳ |
 
 **已知缺口（无独立 RFC，并入上表或 RFC-022）**
 

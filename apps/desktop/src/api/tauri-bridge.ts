@@ -1,12 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-/** 目录条目（与 Rust DirEntry 对应） */
+/** 目录条目（与 Rust DirEntry / VfsEntryDto 对应） */
 export interface FileEntry {
     name: string;
     isDirectory: boolean;
     size?: number;
     mtime?: number;
+    /** VFS 导航：进入子目录时传给 `list_vfs` */
+    childPath?: string;
+    /** 归档内逻辑路径（extract / plan_operation） */
+    archiveInner?: string;
 }
 
 /** 挂载点 */

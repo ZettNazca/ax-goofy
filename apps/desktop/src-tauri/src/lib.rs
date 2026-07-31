@@ -6,6 +6,7 @@ mod menu;
 use cli_args::{handle_second_instance, parse_cli_paths, take_pending_cli_paths, PendingCliPaths};
 
 use commands::archive_commands::{compress_files, extract_archive, list_archive};
+use commands::vfs_commands::{get_vfs_capabilities, list_vfs, plan_vfs_operation};
 use commands::bookmark_commands::{
     export_bookmarks, import_bookmarks, load_bookmarks, save_bookmarks, validate_bookmark_path,
 };
@@ -128,6 +129,9 @@ pub fn run() {
             list_archive,
             extract_archive,
             compress_files,
+            list_vfs,
+            get_vfs_capabilities,
+            plan_vfs_operation,
             preview_rename,
             execute_rename,
             undo_last_rename,

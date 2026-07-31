@@ -1,10 +1,6 @@
 import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
-import { listDir } from "../api/tauri-bridge";
 import type { FileEntry } from "../api/tauri-bridge";
-import { parseVirtualPath, listArchive } from "../api/archive-bridge";
-import type { ArchiveEntry } from "../api/archive-bridge";
-import { parseRemotePath, listRemoteDir } from "../api/remote-bridge";
-import type { RemoteEntry } from "../api/remote-bridge";
+import { listVfs, vfsEntryToFileEntry } from "../api/vfs-bridge";
 
 // ---------------------------------------------------------------------------
 // 类型定义
@@ -21,6 +17,8 @@ export interface Tab {
   sortDirection: "asc" | "desc";
   selectedItems: string[];
   isLocked: boolean;
+  /** `list_vfs` 失败时展示；成功导航后清空 */
+  vfsError?: string | null;
 }
 
 /** 单个窗格的标签页状态 */
@@ -62,6 +60,7 @@ export const createDefaultTab = (path: string = ""): Tab => ({
   sortDirection: "asc",
   selectedItems: [],
   isLocked: false,
+  vfsError: null,
 });
 
 // ---------------------------------------------------------------------------
@@ -80,40 +79,10 @@ const initialState: TabsState = {
 // 异步 Thunks
 // ---------------------------------------------------------------------------
 
-/** 将归档条目映射为统一的 FileEntry 格式 */
-const archiveEntryToFileEntry = (ae: ArchiveEntry): FileEntry => ({
-  name: ae.name,
-  isDirectory: ae.isDirectory,
-  size: ae.size || undefined,
-  mtime: ae.mtime ?? undefined,
-});
-
-/** 将远程条目映射为统一的 FileEntry 格式 */
-const remoteEntryToFileEntry = (re: RemoteEntry): FileEntry => ({
-  name: re.name,
-  isDirectory: re.isDirectory,
-  size: re.size || undefined,
-  mtime: re.mtime ?? undefined,
-});
-
-/** 根据路径类型加载目录内容——透明处理远程、归档与普通目录 */
+/** 统一 `list_vfs` 加载（Local / Archive / Remote） */
 const loadEntries = async (path: string): Promise<FileEntry[]> => {
-  // 优先判断远程路径
-  const remoteParsed = parseRemotePath(path);
-  if (remoteParsed) {
-    const remoteEntries = await listRemoteDir(
-      remoteParsed.sessionId,
-      remoteParsed.remotePath
-    );
-    return remoteEntries.map(remoteEntryToFileEntry);
-  }
-
-  const vp = parseVirtualPath(path);
-  if (vp.isArchive) {
-    const archiveEntries = await listArchive(vp.archivePath, vp.innerDir);
-    return archiveEntries.map(archiveEntryToFileEntry);
-  }
-  return listDir(path);
+  const rows = await listVfs(path);
+  return rows.map(vfsEntryToFileEntry);
 };
 
 /** 为当前活动标签加载目录内容 */
@@ -123,10 +92,17 @@ export const fetchDirectoryForTab = createAsyncThunk(
     { paneIndex, path }: { paneIndex: 0 | 1; path: string },
     { dispatch }
   ) => {
-    const entries = await loadEntries(path);
-    dispatch(setActiveTabPath({ paneIndex, path }));
-    dispatch(setActiveTabEntries({ paneIndex, entries }));
-    return entries;
+    try {
+      const entries = await loadEntries(path);
+      dispatch(clearActiveTabVfsError({ paneIndex }));
+      dispatch(setActiveTabPath({ paneIndex, path }));
+      dispatch(setActiveTabEntries({ paneIndex, entries }));
+      return entries;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      dispatch(setActiveTabVfsError({ paneIndex, message }));
+      throw e;
+    }
   }
 );
 
@@ -141,10 +117,17 @@ export const fetchDirectoryForTabIndex = createAsyncThunk(
     }: { paneIndex: 0 | 1; tabIndex: number; path: string },
     { dispatch }
   ) => {
-    const entries = await loadEntries(path);
-    dispatch(updateTabPath({ paneIndex, tabIndex, path }));
-    dispatch(updateTabEntries({ paneIndex, tabIndex, entries }));
-    return entries;
+    try {
+      const entries = await loadEntries(path);
+      dispatch(clearTabVfsError({ paneIndex, tabIndex }));
+      dispatch(updateTabPath({ paneIndex, tabIndex, path }));
+      dispatch(updateTabEntries({ paneIndex, tabIndex, entries }));
+      return entries;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      dispatch(setTabVfsError({ paneIndex, tabIndex, message }));
+      throw e;
+    }
   }
 );
 
@@ -273,6 +256,48 @@ const tabsSlice = createSlice({
       if (tab) {
         tab.entries = entries;
       }
+    },
+
+    setActiveTabVfsError(
+      state,
+      action: PayloadAction<{ paneIndex: 0 | 1; message: string }>
+    ) {
+      const tab = state.panes[action.payload.paneIndex].tabs[
+        state.panes[action.payload.paneIndex].activeTabIndex
+      ];
+      if (tab) tab.vfsError = action.payload.message;
+    },
+
+    clearActiveTabVfsError(
+      state,
+      action: PayloadAction<{ paneIndex: 0 | 1 }>
+    ) {
+      const tab = state.panes[action.payload.paneIndex].tabs[
+        state.panes[action.payload.paneIndex].activeTabIndex
+      ];
+      if (tab) tab.vfsError = null;
+    },
+
+    setTabVfsError(
+      state,
+      action: PayloadAction<{
+        paneIndex: 0 | 1;
+        tabIndex: number;
+        message: string;
+      }>
+    ) {
+      const tab =
+        state.panes[action.payload.paneIndex].tabs[action.payload.tabIndex];
+      if (tab) tab.vfsError = action.payload.message;
+    },
+
+    clearTabVfsError(
+      state,
+      action: PayloadAction<{ paneIndex: 0 | 1; tabIndex: number }>
+    ) {
+      const tab =
+        state.panes[action.payload.paneIndex].tabs[action.payload.tabIndex];
+      if (tab) tab.vfsError = null;
     },
 
     /** 更新指定标签路径 */
@@ -485,6 +510,10 @@ export const {
   reorderTabs,
   setActiveTabPath,
   setActiveTabEntries,
+  setActiveTabVfsError,
+  clearActiveTabVfsError,
+  setTabVfsError,
+  clearTabVfsError,
   updateTabPath,
   updateTabEntries,
   updateTabScroll,

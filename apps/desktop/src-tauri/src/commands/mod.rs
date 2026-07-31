@@ -12,3 +12,4 @@ pub mod sync_commands;
 pub mod trash_restore;
 pub mod user_commands;
 pub mod viewer_commands;
+pub mod vfs_commands;

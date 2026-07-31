@@ -23,6 +23,7 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-dialog = "2"
 explorasa-core-ops = { path = "../../../crates/explorasa-core-ops" }
 explorasa-archive = { path = "../../../crates/explorasa-archive" }
+explorasa-vfs = { path = "../../../crates/explorasa-vfs" }
 explorasa-search = { path = "../../../crates/explorasa-search" }
 explorasa-sync = { path = "../../../crates/explorasa-sync" }
 explorasa-remote = { path = "../../../crates/explorasa-remote" }
@@ -47,6 +48,8 @@ chrono = "0.4"
 similar = "2"
 sha2 = "0.10"
 suppaftp = { version = "6", features = ["native-tls"] }
+bzip2 = "0.5"
+xz2 = "0.1"
 ssh2 = "0.9"
 
 [dev-dependencies]

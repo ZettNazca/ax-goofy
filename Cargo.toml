@@ -3,6 +3,7 @@ members = [
     "apps/desktop/src-tauri",
     "crates/explorasa-core-ops",
     "crates/explorasa-archive",
+    "crates/explorasa-vfs",
     "crates/explorasa-search",
     "crates/explorasa-sync",
     "crates/explorasa-remote",

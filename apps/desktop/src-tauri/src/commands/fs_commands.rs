@@ -1,7 +1,4 @@
 use serde::Serialize;
-use std::fs;
-use std::path::Path;
-use std::time::UNIX_EPOCH;
 
 /// 目录条目，对应前端 FileEntry 接口
 #[derive(Serialize)]
@@ -14,45 +11,21 @@ pub struct DirEntry {
     pub mtime: Option<f64>,
 }
 
-/// 列出指定目录下的文件和子目录
+/// 列出指定目录下的文件和子目录（过渡 IPC；内部 `list_vfs` Local 分支）。
 #[tauri::command]
 pub fn list_dir(path: String) -> Result<Vec<DirEntry>, String> {
-    let dir_path = Path::new(&path);
-    let read_dir = fs::read_dir(dir_path).map_err(|e| e.to_string())?;
+    use crate::commands::vfs_commands::list_vfs_impl;
 
-    let mut entries = Vec::new();
-    for entry_result in read_dir {
-        let entry = match entry_result {
-            Ok(e) => e,
-            Err(_) => continue,
-        };
-
-        let name = entry.file_name().to_string_lossy().to_string();
-        let metadata = entry.metadata();
-
-        let (is_directory, size, mtime) = match metadata {
-            Ok(meta) => {
-                let is_dir = meta.is_dir();
-                let file_size = if is_dir { None } else { Some(meta.len()) };
-                let modified = meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as f64);
-                (is_dir, file_size, modified)
-            }
-            Err(_) => (false, None, None),
-        };
-
-        entries.push(DirEntry {
-            name,
-            is_directory,
-            size,
-            mtime,
-        });
-    }
-
-    Ok(entries)
+    let rows = list_vfs_impl(&path, None)?;
+    Ok(rows
+        .into_iter()
+        .map(|e| DirEntry {
+            name: e.name,
+            is_directory: e.is_directory,
+            size: e.size,
+            mtime: e.mtime,
+        })
+        .collect())
 }
 
 /// 获取当前用户主目录路径

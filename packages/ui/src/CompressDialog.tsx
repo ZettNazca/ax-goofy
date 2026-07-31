@@ -29,6 +29,8 @@ export interface CompressDialogProps {
 const FORMAT_OPTIONS = [
   { value: "zip", label: "ZIP (.zip)", ext: ".zip" },
   { value: "tar.gz", label: "TAR.GZ (.tar.gz)", ext: ".tar.gz" },
+  { value: "tar.bz2", label: "TAR.BZ2 (.tar.bz2)", ext: ".tar.bz2" },
+  { value: "tar.xz", label: "TAR.XZ (.tar.xz)", ext: ".tar.xz" },
   { value: "tar", label: "TAR (.tar)", ext: ".tar" },
 ] as const;
 

@@ -125,12 +125,11 @@ pub fn disconnect_remote(
     Ok(())
 }
 
-/// 列出远程目录内容——自动分发到 FTP 或 SFTP 实现
-#[tauri::command]
-pub fn list_remote_dir(
-    session_id: String,
-    path: String,
-    store: tauri::State<'_, RemoteSessionStore>,
+/// 列出远程目录（内部 API，供 `list_vfs` G15 分支）。
+pub fn list_remote_entries(
+    store: &RemoteSessionStore,
+    session_id: &str,
+    path: &str,
 ) -> Result<Vec<RemoteEntry>, String> {
     let mut sessions = store
         .0
@@ -138,13 +137,23 @@ pub fn list_remote_dir(
         .map_err(|e| format!("锁定会话存储失败: {}", e))?;
 
     let session = sessions
-        .get_mut(&session_id)
+        .get_mut(session_id)
         .ok_or_else(|| format!("会话不存在: {}", session_id))?;
 
     match session {
-        RemoteSessionInner::Ftp(ftp) => list_ftp_dir(ftp, &path),
-        RemoteSessionInner::Sftp(ssh) => list_sftp_dir(ssh, &path),
+        RemoteSessionInner::Ftp(ftp) => list_ftp_dir(ftp, path),
+        RemoteSessionInner::Sftp(ssh) => list_sftp_dir(ssh, path),
     }
+}
+
+/// 列出远程目录内容——自动分发到 FTP 或 SFTP 实现
+#[tauri::command]
+pub fn list_remote_dir(
+    session_id: String,
+    path: String,
+    store: tauri::State<'_, RemoteSessionStore>,
+) -> Result<Vec<RemoteEntry>, String> {
+    list_remote_entries(store.inner(), &session_id, &path)
 }
 
 /// 上传本地文件到远程服务器

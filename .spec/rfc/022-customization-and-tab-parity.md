@@ -164,14 +164,14 @@ pnpm --filter @explorasa/desktop run agent:debug e2e-file-ops
 
 ### P2 — 窗格间拖放
 
-- [x] **`tauri.conf.json`：`dragDropEnabled: false`**（启用 HTML5 窗格内拖放）
+- [ ] **`tauri.conf.json`：`dragDropEnabled: false`**（启用 HTML5 窗格内拖放）
 - [x] `ResizableTable` 行 `draggable` + drag 事件钩子
 - [x] `filePaneDragDrop`：自定义 MIME + `text/plain` 前缀 + 内存 `activeDragPayload`
 - [x] `filePaneDropBridge` + `applyFilePaneDropCommit` → `doCopy`/`doMove`
 - [x] Jest 回归：`filePaneDropRegression` + `useFilePaneDragDrop`
 - [ ] 标签间拖放（拖到 `TabBar` 其他标签路径）
-- [x] `filePaneDropAction`：`commitFilePaneDrop`、全局 listener、`dropHandled` 生命周期
-- [x] `useFilePaneDragDrop`：窗格 `onDrop` → `handleFilePaneDropEvent`
+- [ ] `filePaneDropAction`：修复 Shift+拖拽移动检测（目前在 Tauri Webview 下不生效，仍触发 Copy）
+- [x] `useFilePaneDragDrop`：还原窗格事件绑定
 - [x] 手测：重复拖放触发冲突框（与 F5 一致）
 - [ ] Tauri 真壳拖放 E2E（自动化）
 

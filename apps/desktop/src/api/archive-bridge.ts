@@ -4,13 +4,17 @@ import { invoke } from "@tauri-apps/api/core";
 // 常量
 // ---------------------------------------------------------------------------
 
-/** 识别为归档文件的扩展名集合 */
+/** 识别为归档文件的扩展名集合（长后缀优先；与 Rust detect 顺序对齐） */
 export const ARCHIVE_EXTENSIONS = [
-  ".zip",
+  ".tar.bz2",
+  ".tar.xz",
   ".tar.gz",
   ".tgz",
+  ".zip",
   ".tar",
 ] as const;
+
+export const P0_ARCHIVE_EXTENSIONS = ARCHIVE_EXTENSIONS;
 
 // ---------------------------------------------------------------------------
 // 类型定义

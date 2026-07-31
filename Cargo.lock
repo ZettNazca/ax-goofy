@@ -1092,6 +1092,7 @@ dependencies = [
 name = "explorasa"
 version = "2.1.0"
 dependencies = [
+ "bzip2",
  "chrono",
  "dirs",
  "explorasa-archive",
@@ -1100,6 +1101,7 @@ dependencies = [
  "explorasa-rename",
  "explorasa-search",
  "explorasa-sync",
+ "explorasa-vfs",
  "flate2",
  "glob",
  "infer",
@@ -1128,6 +1130,7 @@ dependencies = [
  "trash",
  "uuid",
  "walkdir",
+ "xz2",
  "zip 2.4.2",
 ]
 
@@ -1135,10 +1138,14 @@ dependencies = [
 name = "explorasa-archive"
 version = "0.1.0"
 dependencies = [
+ "bzip2",
+ "chrono",
  "flate2",
  "serde",
- "serde_json",
  "tar",
+ "tempfile",
+ "walkdir",
+ "xz2",
  "zip 2.4.2",
 ]
 
@@ -1188,6 +1195,16 @@ dependencies = [
  "serde",
  "similar",
  "walkdir",
+]
+
+[[package]]
+name = "explorasa-vfs"
+version = "0.1.0"
+dependencies = [
+ "explorasa-archive",
+ "explorasa-core-ops",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]
