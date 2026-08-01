@@ -20,6 +20,7 @@ import type { PendingQueuedOp } from "../app/fileOpsSlice";
 import {
   fetchDirectoryForTab,
   selectActiveTabPath,
+  setActiveTabVfsError,
 } from "../app/tabsSlice";
 import {
   copyFiles,
@@ -42,8 +43,9 @@ import { dirnamePath } from "../common/path";
 import { fileOpUndoPendingBeforeStartRef } from "./fileOpUndoPendingRef";
 import {
   executeExtractPlan,
-  isArchiveDisplayPath,
+  executeVfsOperation,
   planVfsOperation,
+  type OperationPlanDto,
 } from "../api/vfs-bridge";
 
 function isFileOpsBusy(
@@ -258,35 +260,6 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
 
   const oppositePane = (pane: 0 | 1): 0 | 1 => (pane === 0 ? 1 : 0);
 
-  /** 归档→本地：经 plan_operation → extract（G11/G12） */
-  const runArchiveToLocal = useCallback(
-    async (
-      sources: string[],
-      dest: string,
-      op: "copy" | "move",
-      sourcePane: 0 | 1,
-    ) => {
-      const plan = await planVfsOperation(sources, dest, op);
-      if (plan.kind === "extractArchive") {
-        await executeExtractPlan(plan);
-        refreshPane(oppositePane(sourcePane));
-        return true;
-      }
-      if (plan.kind === "unsupported") {
-        console.error(plan.reason);
-        return true;
-      }
-      console.error("归档路由失败:", plan);
-      return true;
-    },
-    [refreshPane],
-  );
-
-  const refreshBothPanes = useCallback(() => {
-    refreshPane(0);
-    refreshPane(1);
-  }, [refreshPane]);
-
   const tryEnqueue = useCallback(
     (payload: Omit<PendingQueuedOp, "queueId">) => {
       if (pendingQueue.length >= MAX_PENDING_FILE_OP_QUEUE) {
@@ -304,32 +277,92 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
     [dispatch, pendingQueue.length],
   );
 
+  /** G11：plan → extract / append / 归档互拷 / fileOps */
+  const dispatchVfsPlan = useCallback(
+    async (
+      plan: OperationPlanDto,
+      sourcePane: 0 | 1,
+    ): Promise<"handled" | "fileOps" | "busy"> => {
+      switch (plan.kind) {
+        case "extractArchive":
+          await executeExtractPlan(plan);
+          refreshPane(oppositePane(sourcePane));
+          return "handled";
+        case "appendArchive":
+        case "archiveInterCopy":
+          await executeVfsOperation(plan);
+          refreshPane(oppositePane(sourcePane));
+          refreshPane(sourcePane);
+          return "handled";
+        case "unsupported":
+          dispatch(
+            setActiveTabVfsError({ paneIndex: sourcePane, message: plan.reason }),
+          );
+          return "handled";
+        case "compress":
+          dispatch(
+            setActiveTabVfsError({
+              paneIndex: sourcePane,
+              message: "请使用「压缩」对话框创建新归档",
+            }),
+          );
+          return "handled";
+        case "fileOps":
+          return "fileOps";
+        default:
+          return "fileOps";
+      }
+    },
+    [refreshPane, dispatch],
+  );
+
+  const runPlannedFileOps = useCallback(
+    async (
+      plan: Extract<OperationPlanDto, { kind: "fileOps" }>,
+      op: "copy" | "move",
+      sourcePane: 0 | 1,
+    ) => {
+      if (isFileOpsBusy(activeOps, conflict)) {
+        tryEnqueue({
+          kind: op,
+          sources: plan.sources,
+          destDir: plan.dest,
+        });
+        return;
+      }
+      if (op === "copy") {
+        await runCopyWithUndoTracking(plan.sources, plan.dest);
+      } else {
+        await runMoveWithUndoTracking(plan.sources, plan.dest);
+      }
+    },
+    [
+      activeOps,
+      conflict,
+      tryEnqueue,
+      runCopyWithUndoTracking,
+      runMoveWithUndoTracking,
+    ],
+  );
+
+  const refreshBothPanes = useCallback(() => {
+    refreshPane(0);
+    refreshPane(1);
+  }, [refreshPane]);
+
   const doCopy = useCallback(
     async (activePaneIndex: 0 | 1, selectedPaths: string[]) => {
       if (selectedPaths.length === 0) return;
       const dest = activePaneIndex === 0 ? pane1Path : pane0Path;
       if (!dest) return;
 
-      if (selectedPaths.some(isArchiveDisplayPath)) {
-        try {
-          await runArchiveToLocal(selectedPaths, dest, "copy", activePaneIndex);
-        } catch (e) {
-          console.error("归档提取失败:", e);
-        }
-        return;
-      }
-
-      if (isFileOpsBusy(activeOps, conflict)) {
-        tryEnqueue({
-          kind: "copy",
-          sources: selectedPaths,
-          destDir: dest,
-        });
-        return;
-      }
-
       try {
-        await runCopyWithUndoTracking(selectedPaths, dest);
+        const plan = await planVfsOperation(selectedPaths, dest, "copy");
+        const routed = await dispatchVfsPlan(plan, activePaneIndex);
+        if (routed === "handled") return;
+        if (plan.kind === "fileOps") {
+          await runPlannedFileOps(plan, "copy", activePaneIndex);
+        }
       } catch (e) {
         console.error("复制失败:", e);
       }
@@ -339,9 +372,8 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
       conflict,
       pane0Path,
       pane1Path,
-      tryEnqueue,
-      runCopyWithUndoTracking,
-      runArchiveToLocal,
+      dispatchVfsPlan,
+      runPlannedFileOps,
     ],
   );
 
@@ -351,26 +383,13 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
       const dest = activePaneIndex === 0 ? pane1Path : pane0Path;
       if (!dest) return;
 
-      if (selectedPaths.some(isArchiveDisplayPath)) {
-        try {
-          await runArchiveToLocal(selectedPaths, dest, "move", activePaneIndex);
-        } catch (e) {
-          console.error("归档提取失败:", e);
-        }
-        return;
-      }
-
-      if (isFileOpsBusy(activeOps, conflict)) {
-        tryEnqueue({
-          kind: "move",
-          sources: selectedPaths,
-          destDir: dest,
-        });
-        return;
-      }
-
       try {
-        await runMoveWithUndoTracking(selectedPaths, dest);
+        const plan = await planVfsOperation(selectedPaths, dest, "move");
+        const routed = await dispatchVfsPlan(plan, activePaneIndex);
+        if (routed === "handled") return;
+        if (plan.kind === "fileOps") {
+          await runPlannedFileOps(plan, "move", activePaneIndex);
+        }
       } catch (e) {
         console.error("移动失败:", e);
       }
@@ -381,8 +400,8 @@ export function useFileOps(options?: { subscribeFileOpEvents?: boolean }) {
       tryEnqueue,
       pane0Path,
       pane1Path,
-      runMoveWithUndoTracking,
-      runArchiveToLocal,
+      dispatchVfsPlan,
+      runPlannedFileOps,
     ],
   );
 

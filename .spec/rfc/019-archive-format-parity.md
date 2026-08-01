@@ -4,8 +4,8 @@
 | ------------ | --------------------------------------- |
 | **编号**     | RFC-019                                 |
 | **标题**     | Archive Format Parity                   |
-| **状态**     | **Approved · ✅ V3 完成**（S3/S4 待开始；2026-07-27） |
-| **最后更新** | 2026-07-27（V3 UI：`listVfs` + router + E2E J1–J3/J6） |
+| **状态**     | **Approved · ✅ S4 完成**（P1 待开始；2026-07-31） |
+| **最后更新** | 2026-07-31（S4：`rars` 只读 backend + E2E） |
 | **阶段**     | Phase 6 — TC Parity Closure             |
 | **作者**     | Explorasa Core Team                     |
 | **创建日期** | 2026-07-24                              |
@@ -86,17 +86,27 @@
 
 ## 现状与问题（评审共识）
 
+> **2026-07-31**：V0–V3 已交付；下列为 **剩余** 或 **已知技术债**（非阻塞 V3）。
+
 | 问题 | 说明 |
 |------|------|
-| Monolith | `apps/desktop/src-tauri/src/commands/archive_commands.rs` ~800+ 行；`list_zip` / `list_tar` 大量重复 |
-| 空 crate | `crates/explorasa-archive` 仅占位，RFC-015 workspace 未承载领域逻辑 |
-| 扩展名漂移 | Rust `detect_format` 与 TS `ARCHIVE_EXTENSIONS`（`archive-bridge.ts`）双份维护 |
-| 检测脆弱 | 仅按扩展名判断；`evil.zip.exe` 类误判风险 |
-| 性能 | ZIP 创建 `read_to_end` 全量进内存；大归档列表无上限策略 |
-| 测试 | `test_detect_format_unsupported(.rar)` 与 P0 目标矛盾，需改为切片驱动 |
-| **E2E 设计** | 无完整用户旅程；`FilePane` 归档解压用 `prompt`+`alert`，非对侧窗格 F5 |
-| **操作路由** | `useFileOps` 仅真实 FS；归档提取旁路；拖放在归档内 **禁用** |
-| **路径 SSOT** | TS `parseVirtualPath` / Rust `detect_format` 双份；选中项路径语义未统一 |
+| 扩展名 SSOT | Rust 含 `.7z`/`.rar`（S3/S4）；TS `ARCHIVE_EXTENSIONS` 为 P0 子集；Jest 对齐测已加，**无** `build.rs` 生成 |
+| 路径 SSOT | TS `parseVirtualPath` 与 Rust `parse_path` 仍双份 |
+| 性能 | 大归档列表无上限策略 |
+| **E2E** | J1–J7、J6 已在 Playwright mock 壳；**J5**、**J8**、Tauri WebView 真壳 extract **未**自动化 |
+| **选中路径** | `Tab.selectedItems` 未迁 logical path；`FilePane` 用行 index + `childPath` 解析 |
+| **遗留 slice** | `fileManagerSlice` 仍在 store，主路径为 `tabsSlice` |
+
+<details>
+<summary>已解决（V0–V3，点击展开）</summary>
+
+- Monolith `archive_commands` ~800+ 行 → 薄封装 + crate
+- 空 crate → `explorasa-archive` / `explorasa-vfs` 完整
+- `prompt` 解压 → F5/F6 `plan_operation`
+- `useFileOps` 归档旁路 → `planVfsOperation` + `extract_archive`
+- `dragDropEnabled = !isInArchive` → `getVfsCapsSync`
+
+</details>
 
 ---
 
@@ -264,8 +274,7 @@ P0 归档内 **不可** F8 删除、F7 新建、拖放；须在 UI 灰掉或隐�
 | **步骤** | F5 或工具栏「复制到对侧」 |
 | **期望** | `/tmp/out/readme.txt` 存在且内容正确；**右窗格刷新**；无 `prompt` |
 | **IPC** | `plan_operation` → `ExtractArchive`（或 V2 `extract_archive` 内部同路径） |
-| **现状差距** | `FilePane` 用 `prompt` 目标路径 — **须在 V3 修复** |
-| **E2E** | `test J4 extract to opposite pane`（Tauri 真壳优先） |
+| **E2E** | `test J4 extract to opposite pane`（Playwright mock + Rust `extract_via_plan_operation`） |
 
 ### J5 — 本地 → 打包新归档
 
@@ -582,7 +591,7 @@ P0 RFC **不实现** 嵌套；`parseVirtualPath` 文档注明 P2 行为，避免
 | TAR.BZ2 | `bzip2` + `tar` | 与 `flate2` 对称 |
 | TAR.XZ | `xz2` + `tar` | |
 | 7Z | **S3 开工前 spike**（≤2 天）：在 `sevenz-rust` vs `sevenz-rust2` 中选 **一个**；结论记入 `TASK_TRACKING` § RFC-019 | 只读；选型 PR 须附最小 fixture 单测 |
-| RAR | `unrar` / `rar-rs` 等 | **独立 S4**；PR 须含 **LICENSE 小节** + CI matrix（macOS / Linux / Windows） |
+| RAR | **`rars`**（纯 Rust；S4 选用） | **独立 S4**；MIT OR Apache-2.0；PR 须含 **LICENSE 小节** |
 
 **RAR 许可证（S4 门禁）**：
 
@@ -616,38 +625,42 @@ P0 RFC **不实现** 嵌套；`parseVirtualPath` 文档注明 P2 行为，避免
 - [x] `extract`/`compress` **经 `plan_operation` 再 dispatch**（G11）
 - [x] `list_dir` / `list_archive` 内部委托 `list_vfs`
 - [x] `plan_vfs_operation` IPC；`vfs-bridge.ts` + Jest
-- [ ] monolith 业务逻辑 **<400 行**；zip 流式 `io::copy` 推荐本阶段完成
+- [x] `archive_commands` 薄封装（139 行）；zip 写入改 `io::copy`（2026-07-31）
 
 ### V3 — UI
 
 - [x] `tabsSlice` 单 `listVfs`；`useFileOps` / F5/F6 走 router
 - [x] 删 `FilePane` `prompt`/`alert` 解压
-- [x] E2E J1–J3、J6（182 Jest + 4 Playwright passed，2026-07-27）
-- [ ] RC 前 J4/J7（Tauri 真壳 extract E2E）
+- [x] E2E J1–J3、J6（Playwright mock）
+- [x] E2E J4/J7（Playwright mock + invoke 断言；2026-07-31）
+- [x] Rust `extract_selective_via_plan_operation`（J7 等价）
+- [ ] J5 打包 tar.xz UI E2E（可选）
+- [ ] Tauri WebView 真壳 extract（RFC-023 P1 开放项）
 
 ### S3 — 7Z 只读
 
 **前置**
 
-- [ ] `TASK_TRACKING` § RFC-019 记录 **sevenz crate spike** 结论（crate 名 + license + 最小 fixture 结果）
+- [x] `TASK_TRACKING` § RFC-019 **sevenz spike**：选用 **`sevenz-rust2` v0.19.4**（Apache-2.0；纯 Rust；`util` feature）
 
-- [ ] `SevenZReadOnly` backend：`list` + `extract`（选择性）
-- [ ] 虚拟路径浏览联调 `tabsSlice` / `FilePane`
-- [ ] 固定小 `.7z` fixture 入库 `src-tauri/test-fixtures/` 或测试内生成
-- [ ] 错误信息：损坏包、密码保护包（P2）明确提示
+- [x] `SevenZReadOnly` backend：`list_7z` + `extract_7z`（选择性）
+- [x] 虚拟路径浏览联调（`parse_path` + `.7z` + E2E mock）
+- [x] 测试内 `compress_to_path` 造 fixture（无提交二进制）
+- [x] `PasswordRequired` 错误类型（加密包 P2 文案）
 
-**DoD**：`.7z` 当虚拟文件夹打开；选中文件提取到对侧窗格。
+**DoD**：`.7z` 当虚拟文件夹打开；选中文件提取到对侧窗格（经既有 `plan_operation` / F5）。**只读**：不可创建、不可追加到已有 `.7z`（P1 append 仅 zip/tar 可写格式）。
 
 ---
 
 ### S4 — RAR 只读（独立线）
 
-- [ ] License 评审记录于 TASK_TRACKING
-- [ ] `RarBackend`：`list` + `extract`
-- [ ] CI 矩阵通过或平台降级文档化
-- [ ] 移除 `test_detect_format_unsupported(.rar)`，改为 `test_detect_format_rar`
+- [x] License 评审记录于 TASK_TRACKING（**`rars` 0.4.7 · MIT OR Apache-2.0**）
+- [x] `RarBackend`：`list_rar` + `extract_rar`（选择性）
+- [x] 虚拟路径浏览联调（`parse_path` + `.rar` + E2E mock）
+- [x] 移除 `test_detect_format_unsupported(.rar)`，改为 `test_detect_format_rar`
+- [x] 只读：不可创建、不可追加到已有 `.rar`
 
-**DoD**：与 S3 相同，平台范围内可用。
+**DoD**：与 S3 相同。**纯 Rust**；测试内 `write_stored_archive` 造 fixture（无提交二进制）。
 
 ---
 
@@ -792,9 +805,9 @@ pnpm --filter @explorasa/desktop test --testPathPattern=archive
 - [x] **V0** `explorasa-archive` ← **完成 2026-07-26**
 - [x] **V1** `explorasa-vfs` ← **完成 2026-07-26**
 - [x] **V2** IPC + G11 ← **完成 2026-07-27**
-- [x] **V3** UI + E2E ← **完成 2026-07-27**
-- [ ] **S3** 7Z
-- [ ] **S4** RAR
+- [x] **V3** UI + E2E ← **交付完成 2026-07-31**
+- [x] **S3** 7Z 只读 ← **完成 2026-07-31**
+- [x] **S4** RAR 只读 ← **完成 2026-07-31**
 - [ ] **P1** 互拷 + 追加
 - [ ] **P2** 嵌套 / 加密 / 分卷
 

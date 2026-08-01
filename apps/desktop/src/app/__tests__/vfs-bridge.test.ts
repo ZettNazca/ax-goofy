@@ -1,4 +1,5 @@
 import {
+  executeVfsOperation,
   getVfsCapsSync,
   listVfs,
   parentDisplayPath,
@@ -29,6 +30,24 @@ describe("vfs-bridge", () => {
       sources: ["/a"],
       dest: "/b",
       op: "copy",
+    });
+  });
+
+  it("executeVfsOperation forwards plan to execute_vfs_operation", async () => {
+    invoke.mockResolvedValue(undefined);
+    await executeVfsOperation({
+      kind: "appendArchive",
+      sources: ["/a.txt"],
+      destArchive: "/b.zip",
+      format: "zip",
+    });
+    expect(invoke).toHaveBeenCalledWith("execute_vfs_operation", {
+      plan: {
+        kind: "appendArchive",
+        sources: ["/a.txt"],
+        destArchive: "/b.zip",
+        format: "zip",
+      },
     });
   });
 

@@ -4,13 +4,15 @@ import { invoke } from "@tauri-apps/api/core";
 // 常量
 // ---------------------------------------------------------------------------
 
-/** 识别为归档文件的扩展名集合（长后缀优先；与 Rust detect 顺序对齐） */
+/** P0 扩展名（与 `crates/explorasa-archive/src/extensions.rs` P0 子集对齐；7z/rar 见 S3/S4） */
 export const ARCHIVE_EXTENSIONS = [
   ".tar.bz2",
   ".tar.xz",
   ".tar.gz",
   ".tgz",
   ".zip",
+  ".7z",
+  ".rar",
   ".tar",
 ] as const;
 

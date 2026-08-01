@@ -25,6 +25,8 @@ pub enum ArchiveError {
     SymlinkRejected { entry: String },
     /// 解析归档结构失败。
     Parse(String),
+    /// 需要密码（P2 对话框；S3 只读检测）。
+    PasswordRequired,
     /// 其他业务错误。
     Other(String),
 }
@@ -62,6 +64,7 @@ impl fmt::Display for ArchiveError {
             }
             Self::SymlinkRejected { entry } => write!(f, "拒绝符号链接条目: {}", entry),
             Self::Parse(msg) => write!(f, "解析归档失败: {}", msg),
+            Self::PasswordRequired => write!(f, "归档需要密码"),
             Self::Other(msg) => write!(f, "{}", msg),
         }
     }

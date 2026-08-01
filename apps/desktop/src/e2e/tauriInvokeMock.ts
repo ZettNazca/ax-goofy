@@ -1,4 +1,5 @@
 import type { FileEntry } from "../api/tauri-bridge";
+import { parseVirtualPath } from "../api/archive-bridge";
 import {
   E2E_ARCHIVE_BAD,
   E2E_ARCHIVE_INNER,
@@ -36,6 +37,31 @@ function recordE2eInvoke(cmd: string, args?: Record<string, unknown>): void {
   const log = window.__E2E_INVOKE_LOG__ ?? [];
   log.push({ cmd, args });
   window.__E2E_INVOKE_LOG__ = log;
+}
+
+/** J4/J7：按 sources 动态生成 extract 计划 */
+function mockPlanVfsOperation(args?: Record<string, unknown>) {
+  const sources = (args?.sources as string[] | undefined) ?? [];
+  const dest = String(args?.dest ?? "/mock/home");
+  const archiveSources = sources.filter((s) => parseVirtualPath(s).isArchive);
+
+  if (archiveSources.length > 0) {
+    const head = parseVirtualPath(archiveSources[0]);
+    const innerEntries = archiveSources
+      .map((s) => parseVirtualPath(s).innerDir)
+      .filter((inner) => inner.length > 0);
+    return {
+      kind: "extractArchive" as const,
+      archive: head.archivePath,
+      innerEntries,
+      dest,
+    };
+  }
+
+  return {
+    kind: "unsupported" as const,
+    reason: "E2E mock: 非归档操作未模拟",
+  };
 }
 
 /**
@@ -90,12 +116,7 @@ export async function e2eInvoke<T>(
     case "move_files":
       return "e2e-mock-file-op" as T;
     case "plan_vfs_operation":
-      return {
-        kind: "extractArchive",
-        archive: E2E_ARCHIVE_ROOT,
-        innerEntries: ["docs/readme.txt"],
-        dest: "/mock/home/docs",
-      } as T;
+      return mockPlanVfsOperation(args) as T;
     case "extract_archive":
       return undefined as T;
     default:

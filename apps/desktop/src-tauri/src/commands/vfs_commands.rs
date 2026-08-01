@@ -3,15 +3,15 @@
 use std::path::{Path, PathBuf};
 
 use explorasa_archive::{
-    create_backend_for_format, open_backend, ArchiveEntry, ArchiveFormat, ArchiveReader,
-    ArchiveWriter,
+    append_named_to_archive, append_to_archive, create_backend_for_format, detect_format,
+    open_backend, ArchiveEntry, ArchiveFormat, ArchiveReader, ArchiveWriter,
 };
 use explorasa_core_ops::FileOpType;
 use explorasa_vfs::{
     capabilities, list as vfs_list, parse_path, plan_operation,
     OperationPlan, VfsCaps, VfsEntry, VfsOperation, VfsPath, REMOTE_PREFIX,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::commands::remote_commands::{list_remote_entries, RemoteEntry, RemoteSessionStore};
@@ -45,7 +45,7 @@ pub struct VfsCapsDto {
     pub extract_to_local: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum OperationPlanDto {
     FileOps {
@@ -63,6 +63,15 @@ pub enum OperationPlanDto {
         sources: Vec<String>,
         dest_archive: String,
         format: String,
+    },
+    AppendArchive {
+        sources: Vec<String>,
+        dest_archive: String,
+        format: String,
+    },
+    ArchiveInterCopy {
+        sources: Vec<String>,
+        dest_archive: String,
     },
     Unsupported {
         reason: String,
@@ -148,7 +157,75 @@ pub fn operation_plan_to_dto(plan: OperationPlan) -> OperationPlanDto {
             dest_archive: dest_archive.to_string_lossy().to_string(),
             format: format_label(format).to_string(),
         },
+        OperationPlan::AppendArchive {
+            sources,
+            dest_archive,
+            format,
+        } => OperationPlanDto::AppendArchive {
+            sources: sources
+                .iter()
+                .map(|p| p.to_string_lossy().to_string())
+                .collect(),
+            dest_archive: dest_archive.to_string_lossy().to_string(),
+            format: format_label(format).to_string(),
+        },
+        OperationPlan::ArchiveInterCopy {
+            sources,
+            dest_archive,
+        } => OperationPlanDto::ArchiveInterCopy {
+            sources: sources
+                .iter()
+                .map(|p| p.to_string_lossy().to_string())
+                .collect(),
+            dest_archive: dest_archive.to_string_lossy().to_string(),
+        },
         OperationPlan::Unsupported { reason } => OperationPlanDto::Unsupported { reason },
+    }
+}
+
+/// DTO → 领域计划（`execute_vfs_operation` IPC）。
+pub fn operation_plan_from_dto(dto: OperationPlanDto) -> Result<OperationPlan, String> {
+    match dto {
+        OperationPlanDto::FileOps { .. } => {
+            Err("FileOps 应使用 copy_files / move_files".to_string())
+        }
+        OperationPlanDto::ExtractArchive {
+            archive,
+            inner_entries,
+            dest,
+        } => Ok(OperationPlan::ExtractArchive {
+            archive: PathBuf::from(archive),
+            inner_entries,
+            dest: PathBuf::from(dest),
+        }),
+        OperationPlanDto::Compress {
+            sources,
+            dest_archive,
+            format,
+        } => Ok(OperationPlan::Compress {
+            sources: sources.into_iter().map(PathBuf::from).collect(),
+            dest_archive: PathBuf::from(dest_archive),
+            format: ArchiveFormat::from_compress_label(&format).map_err(|e| e.to_string())?,
+        }),
+        OperationPlanDto::AppendArchive {
+            sources,
+            dest_archive,
+            format,
+        } => Ok(OperationPlan::AppendArchive {
+            sources: sources.into_iter().map(PathBuf::from).collect(),
+            dest_archive: PathBuf::from(dest_archive),
+            format: ArchiveFormat::from_compress_label(&format).map_err(|e| e.to_string())?,
+        }),
+        OperationPlanDto::ArchiveInterCopy {
+            sources,
+            dest_archive,
+        } => Ok(OperationPlan::ArchiveInterCopy {
+            sources: sources.into_iter().map(PathBuf::from).collect(),
+            dest_archive: PathBuf::from(dest_archive),
+        }),
+        OperationPlanDto::Unsupported { reason } => {
+            Err(reason)
+        }
     }
 }
 
@@ -212,9 +289,91 @@ pub fn execute_operation_plan(plan: OperationPlan) -> Result<(), String> {
             dest_archive,
             format,
         } => dispatch_compress(&sources, &dest_archive, format),
+        OperationPlan::AppendArchive {
+            sources,
+            dest_archive,
+            format,
+        } => dispatch_append(&sources, &dest_archive, format),
+        OperationPlan::ArchiveInterCopy {
+            sources,
+            dest_archive,
+        } => dispatch_archive_inter_copy(&sources, &dest_archive),
         OperationPlan::Unsupported { reason } => Err(reason),
     }
 }
+
+
+fn dispatch_append(
+    sources: &[PathBuf],
+    dest_archive: &Path,
+    format: ArchiveFormat,
+) -> Result<(), String> {
+    if sources.is_empty() {
+        return Err("未指定要追加的文件".to_string());
+    }
+    if !format.supports_append() {
+        return Err("不能向只读归档文件追加内容（7z/rar 请新建归档）".to_string());
+    }
+    if !dest_archive.is_file() {
+        return Err(format!("归档文件不存在: {}", dest_archive.display()));
+    }
+    if let Ok(existing) = detect_format(dest_archive) {
+        if existing != format {
+            return Err("目标归档格式与扩展名不一致".to_string());
+        }
+    }
+    append_to_archive(format, dest_archive, sources).map_err(|e| e.to_string())
+}
+
+fn dispatch_archive_inter_copy(sources: &[PathBuf], dest_archive: &Path) -> Result<(), String> {
+    if sources.is_empty() {
+        return Err("未选择源路径".to_string());
+    }
+    if !dest_archive.is_file() {
+        return Err(format!("目标归档不存在: {}", dest_archive.display()));
+    }
+
+    let dest_format = detect_format(dest_archive).map_err(|e| e.to_string())?;
+    if !dest_format.supports_append() {
+        return Err("不能向只读归档文件追加内容（7z/rar）".to_string());
+    }
+
+    let tmp = tempfile::TempDir::new().map_err(|e| e.to_string())?;
+    let mut named_entries: Vec<(String, PathBuf)> = Vec::new();
+
+    for (idx, src) in sources.iter().enumerate() {
+        let vfs = parse_path(&src.to_string_lossy()).map_err(|e| e.to_string())?;
+        let VfsPath::Archive {
+            archive_file,
+            inner,
+        } = vfs
+        else {
+            return Err("源须均为归档内路径".to_string());
+        };
+        if inner.is_empty() {
+            return Err("不能复制归档根实体；请选择内部条目".to_string());
+        }
+
+        let extract_root = tmp.path().join(format!("src_{idx}"));
+        std::fs::create_dir_all(&extract_root).map_err(|e| e.to_string())?;
+        let backend = open_backend(&archive_file).map_err(|e| e.to_string())?;
+        backend
+            .extract(&extract_root, Some(std::slice::from_ref(&inner)))
+            .map_err(|e| e.to_string())?;
+
+        let disk_path = extract_root.join(&inner);
+        if !disk_path.exists() {
+            return Err(format!("提取失败: {}", inner));
+        }
+
+        let archive_name = inner.trim_end_matches('/').to_string();
+        named_entries.push((archive_name, disk_path));
+    }
+
+    append_named_to_archive(dest_format, dest_archive, &named_entries)
+        .map_err(|e| e.to_string())
+}
+
 
 fn dispatch_extract(
     archive: &Path,
@@ -315,6 +474,12 @@ pub fn plan_vfs_operation(
         Path::new(&dest),
         vfs_op,
     )))
+}
+
+/// 执行 `plan_vfs_operation` 返回的计划（G11 dispatch）。
+#[tauri::command]
+pub fn execute_vfs_operation(plan: OperationPlanDto) -> Result<(), String> {
+    execute_operation_plan(operation_plan_from_dto(plan)?)
 }
 
 #[cfg(test)]
@@ -426,6 +591,67 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dest.join("a.txt")).unwrap(), "A");
         assert_eq!(std::fs::read_to_string(dest.join("b.txt")).unwrap(), "B");
         assert!(!dest.join("c.txt").exists());
+    }
+
+
+    #[test]
+    fn append_via_plan_operation() {
+        let tmp = TempDir::new().unwrap();
+        let existing = tmp.path().join("hello.txt");
+        std::fs::write(&existing, "Hello").unwrap();
+        let archive = tmp.path().join("pkg.zip");
+        create_zip(std::slice::from_ref(&existing), &archive).unwrap();
+
+        let new_file = tmp.path().join("extra.txt");
+        std::fs::write(&new_file, "Extra").unwrap();
+        let plan = plan_operation(
+            std::slice::from_ref(&new_file),
+            &archive,
+            VfsOperation::Copy,
+        );
+        match &plan {
+            OperationPlan::AppendArchive { .. } => {}
+            other => panic!("expected AppendArchive, got {:?}", other),
+        }
+        execute_operation_plan(plan).unwrap();
+
+        let backend = open_backend(&archive).unwrap();
+        let listed = backend.list("").unwrap();
+        let names: Vec<_> = listed.iter().map(|e| e.name.as_str()).collect();
+        assert!(names.contains(&"hello.txt"));
+        assert!(names.contains(&"extra.txt"));
+    }
+
+    #[test]
+    fn archive_inter_copy_via_plan_operation() {
+        let tmp = TempDir::new().unwrap();
+        let a_txt = tmp.path().join("a.txt");
+        std::fs::write(&a_txt, "from-a").unwrap();
+        let archive_a = tmp.path().join("a.zip");
+        create_zip(&[a_txt], &archive_a).unwrap();
+
+        let b_seed = tmp.path().join("seed.txt");
+        std::fs::write(&b_seed, "seed").unwrap();
+        let archive_b = tmp.path().join("b.zip");
+        create_zip(&[b_seed], &archive_b).unwrap();
+
+        let src = format!("{}/a.txt", archive_a.to_string_lossy());
+        let plan = plan_operation(
+            &[PathBuf::from(src)],
+            &archive_b,
+            VfsOperation::Copy,
+        );
+        match &plan {
+            OperationPlan::ArchiveInterCopy { .. } => {}
+            other => panic!("expected ArchiveInterCopy, got {:?}", other),
+        }
+        execute_operation_plan(plan).unwrap();
+
+        let backend = open_backend(&archive_b).unwrap();
+        let listed = backend.list("").unwrap();
+        let names: Vec<_> = listed.iter().map(|e| e.name.as_str()).collect();
+        assert!(names.contains(&"seed.txt"));
+        assert!(names.contains(&"a.txt"));
     }
 
     #[test]

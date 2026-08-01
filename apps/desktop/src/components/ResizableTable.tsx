@@ -246,6 +246,7 @@ export function ResizableTable<T extends object>({
                         {table.getRowModel().rows.map((row, idx) => (
                             <div
                                 key={row.id}
+                                data-row-index={idx}
                                 className={
                                     "tr flex hover:bg-gray-50 dark:hover:bg-gray-800" +
                                     (selectedRowKeys.includes(

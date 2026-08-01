@@ -34,6 +34,15 @@ pub enum OperationPlan {
         dest_archive: PathBuf,
         format: ArchiveFormat,
     },
+    AppendArchive {
+        sources: Vec<PathBuf>,
+        dest_archive: PathBuf,
+        format: ArchiveFormat,
+    },
+    ArchiveInterCopy {
+        sources: Vec<PathBuf>,
+        dest_archive: PathBuf,
+    },
     Unsupported {
         reason: String,
     },
@@ -124,23 +133,49 @@ pub fn plan_operation(
                 };
             }
             match detect_format_by_name(archive_file) {
-                Ok(format) => OperationPlan::Compress {
+                Ok(format) if format.supports_compress_create() => OperationPlan::Compress {
                     sources: sources.to_vec(),
                     dest_archive: archive_file.clone(),
                     format,
+                },
+                Ok(_) => OperationPlan::Unsupported {
+                    reason: "不支持的压缩目标格式".to_string(),
                 },
                 Err(e) => OperationPlan::Unsupported {
                     reason: e.to_string(),
                 },
             }
         }
-        (true, false, VfsPath::Archive { .. }, VfsOperation::Copy | VfsOperation::Move) => {
-            OperationPlan::Unsupported {
-                reason: "追加到已有归档为 P1 AppendArchive".to_string(),
+        (true, false, VfsPath::Archive { archive_file, inner }, VfsOperation::Copy | VfsOperation::Move) => {
+            if !inner.is_empty() {
+                return OperationPlan::Unsupported {
+                    reason: "不能复制到归档内部路径".to_string(),
+                };
+            }
+            match detect_format_by_name(archive_file) {
+                Ok(format) if format.supports_append() && archive_file.exists() => {
+                    OperationPlan::AppendArchive {
+                        sources: sources.to_vec(),
+                        dest_archive: archive_file.clone(),
+                        format,
+                    }
+                }
+                Ok(format) if !format.supports_append() => OperationPlan::Unsupported {
+                    reason: "不能向只读归档追加内容（7z/rar）".to_string(),
+                },
+                Ok(_) => OperationPlan::Unsupported {
+                    reason: "目标归档不存在".to_string(),
+                },
+                Err(e) => OperationPlan::Unsupported {
+                    reason: e.to_string(),
+                },
             }
         }
-        (false, true, VfsPath::Archive { .. }, _) => OperationPlan::Unsupported {
-            reason: "归档到归档为 P1".to_string(),
+        (false, true, VfsPath::Archive { archive_file, .. }, VfsOperation::Copy | VfsOperation::Move) => {
+            OperationPlan::ArchiveInterCopy {
+                sources: sources.to_vec(),
+                dest_archive: archive_file.clone(),
+            }
         },
         _ => OperationPlan::Unsupported {
             reason: "混合或不支持的源/目标组合".to_string(),
@@ -219,6 +254,15 @@ mod tests {
         matches!(plan, OperationPlan::Compress { .. })
     }
 
+
+    fn is_append(plan: &OperationPlan) -> bool {
+        matches!(plan, OperationPlan::AppendArchive { .. })
+    }
+
+    fn is_archive_inter_copy(plan: &OperationPlan) -> bool {
+        matches!(plan, OperationPlan::ArchiveInterCopy { .. })
+    }
+
     fn is_unsupported(plan: &OperationPlan) -> bool {
         matches!(plan, OperationPlan::Unsupported { .. })
     }
@@ -263,18 +307,32 @@ mod tests {
                 expect: is_compress,
             },
             RouterCase {
-                name: "6 Local→Archive(已有) Copy",
+                name: "6 Local→Archive(已有) Copy (no file)",
                 sources: &["/tmp/a.txt"],
                 dest: "/tmp/existing.zip",
                 op: VfsOperation::Copy,
                 expect: is_unsupported,
             },
             RouterCase {
+                name: "6b Local→7z Compress",
+                sources: &["/tmp/a.txt"],
+                dest: "/tmp/new.7z",
+                op: VfsOperation::Compress,
+                expect: is_compress,
+            },
+            RouterCase {
+                name: "6c Local→rar Compress",
+                sources: &["/tmp/a.txt"],
+                dest: "/tmp/new.rar",
+                op: VfsOperation::Compress,
+                expect: is_compress,
+            },
+            RouterCase {
                 name: "7 Archive→Archive Copy",
                 sources: &["/tmp/a.zip/x.txt"],
                 dest: "/tmp/b.zip",
                 op: VfsOperation::Copy,
-                expect: is_unsupported,
+                expect: is_archive_inter_copy,
             },
             RouterCase {
                 name: "8 Archive→Archive inner Copy",
@@ -309,6 +367,36 @@ mod tests {
                 plan
             );
         }
+    }
+
+    #[test]
+    fn g14_append_to_existing_archive() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let archive = tmp.path().join("existing.zip");
+        std::fs::write(&archive, b"placeholder").unwrap();
+        let src = tmp.path().join("a.txt");
+        std::fs::write(&src, b"x").unwrap();
+        let plan = plan_operation(
+            std::slice::from_ref(&src),
+            &archive,
+            VfsOperation::Copy,
+        );
+        assert!(is_append(&plan), "plan: {:?}", plan);
+    }
+
+    #[test]
+    fn g14_append_blocked_for_7z() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let archive = tmp.path().join("existing.7z");
+        std::fs::write(&archive, b"7z").unwrap();
+        let src = tmp.path().join("a.txt");
+        std::fs::write(&src, b"x").unwrap();
+        let plan = plan_operation(
+            std::slice::from_ref(&src),
+            &archive,
+            VfsOperation::Copy,
+        );
+        assert!(is_unsupported(&plan), "plan: {:?}", plan);
     }
 
     #[test]

@@ -51,8 +51,11 @@ suppaftp = { version = "6", features = ["native-tls"] }
 bzip2 = "0.5"
 xz2 = "0.1"
 ssh2 = "0.9"
+tempfile = "3"
 
 [dev-dependencies]
+sevenz-rust2 = { version = "0.19.4", features = ["util"] }
+rars = "0.4.7"
 tempfile = "3"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

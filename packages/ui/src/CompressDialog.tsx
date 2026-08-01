@@ -25,9 +25,11 @@ export interface CompressDialogProps {
 // 常量
 // ---------------------------------------------------------------------------
 
-/** 支持的归档格式 */
+/** 支持的归档格式（含可新建的 7z/rar） */
 const FORMAT_OPTIONS = [
   { value: "zip", label: "ZIP (.zip)", ext: ".zip" },
+  { value: "7z", label: "7Z (.7z)", ext: ".7z" },
+  { value: "rar", label: "RAR (.rar)", ext: ".rar" },
   { value: "tar.gz", label: "TAR.GZ (.tar.gz)", ext: ".tar.gz" },
   { value: "tar.bz2", label: "TAR.BZ2 (.tar.bz2)", ext: ".tar.bz2" },
   { value: "tar.xz", label: "TAR.XZ (.tar.xz)", ext: ".tar.xz" },
@@ -117,7 +119,7 @@ const CompressDialog: React.FC<CompressDialogProps> = ({
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             归档格式
           </label>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             {FORMAT_OPTIONS.map((opt) => (
               <label
                 key={opt.value}

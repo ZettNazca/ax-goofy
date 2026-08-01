@@ -40,6 +40,17 @@ export type OperationPlanDto =
       destArchive: string;
       format: string;
     }
+  | {
+      kind: "appendArchive";
+      sources: string[];
+      destArchive: string;
+      format: string;
+    }
+  | {
+      kind: "archiveInterCopy";
+      sources: string[];
+      destArchive: string;
+    }
   | { kind: "unsupported"; reason: string };
 
 const LOCAL_DIR_CAPS: VfsCaps = {
@@ -144,6 +155,10 @@ export const planVfsOperation = (
   op: "copy" | "move" | "compress",
 ): Promise<OperationPlanDto> =>
   invoke<OperationPlanDto>("plan_vfs_operation", { sources, dest, op });
+
+/** 执行 `plan_vfs_operation` 返回的 VFS 计划（提取 / 追加 / 归档互拷）。 */
+export const executeVfsOperation = (plan: OperationPlanDto): Promise<void> =>
+  invoke<void>("execute_vfs_operation", { plan });
 
 /** 执行 `extractArchive` 计划（F5/F6 归档→本地）。 */
 export const executeExtractPlan = async (

@@ -14,6 +14,8 @@ pub const P0_ARCHIVE_EXTENSIONS: &[&str] = &[
     ".tar.gz",
     ".tgz",
     ".zip",
+    ".7z",
+    ".rar",
     ".tar",
 ];
 
@@ -230,5 +232,41 @@ mod tests {
         let vp = parse_path("/tmp/a.zip/docs/readme.txt").unwrap();
         let parent = parent_display_path(&vp).unwrap();
         assert_eq!(parent, "/tmp/a.zip/docs");
+    }
+
+    #[test]
+    fn parse_7z_root_and_inner() {
+        assert_eq!(
+            parse_path("/tmp/pkg.7z").unwrap(),
+            VfsPath::Archive {
+                archive_file: PathBuf::from("/tmp/pkg.7z"),
+                inner: String::new(),
+            }
+        );
+        assert_eq!(
+            parse_path("/tmp/pkg.7z/docs").unwrap(),
+            VfsPath::Archive {
+                archive_file: PathBuf::from("/tmp/pkg.7z"),
+                inner: "docs".to_string(),
+            }
+        );
+    }
+
+    #[test]
+    fn parse_rar_root_and_inner() {
+        assert_eq!(
+            parse_path("/tmp/pkg.rar").unwrap(),
+            VfsPath::Archive {
+                archive_file: PathBuf::from("/tmp/pkg.rar"),
+                inner: String::new(),
+            }
+        );
+        assert_eq!(
+            parse_path("/tmp/pkg.rar/docs").unwrap(),
+            VfsPath::Archive {
+                archive_file: PathBuf::from("/tmp/pkg.rar"),
+                inner: "docs".to_string(),
+            }
+        );
     }
 }

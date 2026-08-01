@@ -5,6 +5,22 @@ import {
 } from "../../api/archive-bridge";
 
 describe("ARCHIVE_EXTENSIONS", () => {
+  /** Rust `SUPPORTED_ARCHIVE_EXTENSIONS` 的 P0 导航子集（含 .7z/.rar；压缩对话框另含 zip/7z/rar 创建） */
+  const RUST_P0_SUBSET = [
+    ".tar.bz2",
+    ".tar.xz",
+    ".tar.gz",
+    ".tgz",
+    ".zip",
+    ".7z",
+    ".rar",
+    ".tar",
+  ] as const;
+
+  it("matches Rust P0 subset (longest suffix first)", () => {
+    expect([...ARCHIVE_EXTENSIONS]).toEqual([...RUST_P0_SUBSET]);
+  });
+
   it("lists longer tar suffixes before .tar", () => {
     const tarIndex = ARCHIVE_EXTENSIONS.indexOf(".tar");
     expect(ARCHIVE_EXTENSIONS.indexOf(".tar.bz2")).toBeLessThan(tarIndex);

@@ -7,13 +7,16 @@ mod error;
 mod extensions;
 mod path_util;
 mod security;
+mod rar_backend;
+mod sevenz_backend;
 mod tar_backend;
 #[cfg(test)]
 mod test_support;
 mod zip_backend;
 
 pub use backend::{
-    create_backend_for_format, open_backend, ArchiveBackend, ArchiveReader, ArchiveWriter,
+    append_named_to_archive, append_to_archive, create_backend_for_format, open_backend,
+    ArchiveBackend, ArchiveReader, ArchiveWriter,
 };
 pub use detect::{
     detect_existing_archive, detect_format, detect_format_by_name, verify_archive_magic,
@@ -22,12 +25,14 @@ pub use detect::{
 pub use entry::ArchiveEntry;
 pub use error::ArchiveError;
 pub use extensions::{extension_from_name, SUPPORTED_ARCHIVE_EXTENSIONS};
-pub use path_util::{entry_display_name, is_direct_child};
+pub use path_util::{autorename_in_set, entry_display_name, is_direct_child};
 pub use tar_backend::{
-    create_tar, create_tar_bz2, create_tar_format, create_tar_gz, create_tar_xz, extract_tar,
-    list_tar,
+    append_named_to_tar_format, append_to_tar_format, create_tar, create_tar_bz2,
+    create_tar_format, create_tar_gz, create_tar_xz, extract_tar, list_tar,
 };
-pub use zip_backend::{create_zip, extract_zip, list_zip};
+pub use rar_backend::{create_rar, extract_rar, list_rar};
+pub use sevenz_backend::{create_7z, extract_7z, list_7z};
+pub use zip_backend::{append_named_to_zip, append_to_zip, create_zip, extract_zip, list_zip};
 
 #[cfg(test)]
 mod integration_tests {

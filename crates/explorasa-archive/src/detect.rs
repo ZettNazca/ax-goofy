@@ -18,13 +18,19 @@ pub enum ArchiveFormat {
     TarBz2,
     TarXz,
     Tar,
+    /// 7z 只读（S3）。
+    SevenZ,
+    /// RAR 只读（S4）。
+    Rar,
 }
 
 impl ArchiveFormat {
-    /// 从压缩对话框格式字符串解析（`zip` / `tar.gz` / `tgz` …）。
+    /// 从压缩对话框格式字符串解析（`zip` / `7z` / `rar` / `tar.gz` …）。
     pub fn from_compress_label(label: &str) -> Result<Self, ArchiveError> {
         match label.to_lowercase().as_str() {
             "zip" => Ok(Self::Zip),
+            "7z" => Ok(Self::SevenZ),
+            "rar" => Ok(Self::Rar),
             "tar.gz" | "tgz" => Ok(Self::TarGz),
             "tar.bz2" => Ok(Self::TarBz2),
             "tar.xz" => Ok(Self::TarXz),
@@ -33,12 +39,36 @@ impl ArchiveFormat {
         }
     }
 
-    /// 是否可读可写（P0 全部可写；S3/S4 只读变体后续扩展）。
-    pub fn is_writable(self) -> bool {
+    /// 压缩对话框是否可**新建**该格式归档（含 7z/rar）。
+    pub fn supports_compress_create(self) -> bool {
+        matches!(
+            self,
+            Self::Zip
+                | Self::TarGz
+                | Self::TarBz2
+                | Self::TarXz
+                | Self::Tar
+                | Self::SevenZ
+                | Self::Rar
+        )
+    }
+
+    /// 是否可向已有归档追加（P1；7z/rar 仅新建，不可追加）。
+    pub fn supports_append(self) -> bool {
         matches!(
             self,
             Self::Zip | Self::TarGz | Self::TarBz2 | Self::TarXz | Self::Tar
         )
+    }
+
+    /// 兼容旧调用：等同 [`supports_compress_create`].
+    pub fn is_writable(self) -> bool {
+        self.supports_compress_create()
+    }
+
+    /// 不可追加的归档格式（7z/rar）；仍可通过对话框新建。
+    pub fn is_read_only(self) -> bool {
+        !self.supports_append()
     }
 }
 
@@ -55,6 +85,8 @@ pub fn detect_format_by_name(path: &Path) -> Result<ArchiveFormat, ArchiveError>
         Some(".tar.bz2") => Ok(ArchiveFormat::TarBz2),
         Some(".tar.xz") => Ok(ArchiveFormat::TarXz),
         Some(".tar") => Ok(ArchiveFormat::Tar),
+        Some(".7z") => Ok(ArchiveFormat::SevenZ),
+        Some(".rar") => Ok(ArchiveFormat::Rar),
         Some(ext) => Err(ArchiveError::UnsupportedExtension(ext.to_string())),
         None => Err(ArchiveError::UnsupportedExtension(name.to_string())),
     }
@@ -77,6 +109,12 @@ pub fn verify_archive_magic(path: &Path, format: ArchiveFormat) -> Result<(), Ar
         ArchiveFormat::TarBz2 => n >= 3 && &buf[..3] == b"BZh",
         ArchiveFormat::TarXz => n >= 6 && &buf[..6] == b"\xfd7zXZ\x00",
         ArchiveFormat::Tar => true,
+        ArchiveFormat::SevenZ => n >= 6 && &buf[..6] == b"7z\xbc\xaf\x27\x1c",
+        ArchiveFormat::Rar => {
+            (n >= 8 && &buf[..8] == b"Rar!\x1a\x07\x01\x00")
+                || (n >= 7 && &buf[..7] == b"Rar!\x1a\x07\x00")
+                || (n >= 4 && &buf[..4] == b"RE~^")
+        }
     };
 
     if ok {
@@ -151,9 +189,14 @@ mod tests {
                 expect: Ok(ArchiveFormat::Tar),
             },
             DetectCase {
-                name: "unsupported rar",
+                name: "7z",
+                path: "pkg.7z",
+                expect: Ok(ArchiveFormat::SevenZ),
+            },
+            DetectCase {
+                name: "rar",
                 path: "a.rar",
-                expect: Err(()),
+                expect: Ok(ArchiveFormat::Rar),
             },
         ];
 
@@ -164,6 +207,20 @@ mod tests {
                 Err(()) => assert!(result.is_err(), "case {}", case.name),
             }
         }
+    }
+
+    #[test]
+    fn compress_label_parses_7z_and_rar() {
+        assert_eq!(
+            ArchiveFormat::from_compress_label("7z").unwrap(),
+            ArchiveFormat::SevenZ
+        );
+        assert_eq!(
+            ArchiveFormat::from_compress_label("rar").unwrap(),
+            ArchiveFormat::Rar
+        );
+        assert!(ArchiveFormat::SevenZ.supports_compress_create());
+        assert!(!ArchiveFormat::SevenZ.supports_append());
     }
 
     #[test]

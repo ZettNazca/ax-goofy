@@ -16,7 +16,7 @@
 | RFC-032 | ✅ 完成 | 见 **§ RFC-032**；归档于 `.spec/rfc/completed/` |
 | RFC-033 | 🔨 进行中 | 见 **§ RFC-033** |
 | RFC-034 | 🔨 进行中 | 见 **§ RFC-034** |
-| RFC-019 | ✅ V3 | S3/S4 待开始 |
+| RFC-019 | ✅ P1 | P2 未排期 |
 
 ---
 
@@ -137,7 +137,7 @@
 | 序 | RFC | P0/P1 | 状态 |
 |----|-----|-------|------|
 | **1** | RFC-016 | P1 审计日志 + 撤销/autorename 路径对齐 | ✅ **(DONE)** |
-| 2 | RFC-019 | 归档 V0→V3 + S3/S4 + P1 | ✅ **V3**（S3/S4 待开始） |
+| 2 | RFC-019 | 归档 V0→V3 + S3/S4 + P1 | ✅ **P1**（P2 / RFC-028 可开工） |
 | 3 | RFC-027 | P0 属性 + 目录大小 | ⏳ |
 | 4 | RFC-017 | P0 重复文件查找 | ⏳ |
 | 5 | RFC-022 | P2 拖放复制/移动 | 🔨 **窗格间已落地** |
@@ -156,16 +156,16 @@
 
 ## RFC-019: Archive Format Parity
 
-**状态**: ✅ **V3 完成**（2026-07-27）；下一冲刺 **S3**（7z 只读）  
-**当前冲刺**: sevenz crate spike → S3 backend
+**状态**: ✅ **P1 完成**（2026-07-31）；下一项 **P2**（嵌套/加密/分卷，未排期）  
+**当前冲刺**: P2 或 RFC-028（目录↔ZIP 同步，依赖 P1）
 
 ### 切片检查清单（crate-first）
 
-- [x] **V2** `list_vfs` + G11 + `vfs-bridge.ts`
-- [x] **V3** UI + E2E J1–J3、J6 ← **完成 2026-07-27**
-- [ ] **S3** 7Z（sevenz spike）← **当前**
-- [ ] **S4** RAR + license
-- [ ] **P1** 互拷 + 追加（autorename）
+- [x] **V2** `list_vfs` + G11 + `vfs-bridge.ts` + zip `io::copy`
+- [x] **V3** UI + E2E J1–J7（mock 壳）、J6 ← **完成 2026-07-31**
+- [x] **S3** 7Z 只读（`sevenz-rust2`）← **完成 2026-07-31**
+- [x] **S4** RAR 只读（`rars`）← **完成 2026-07-31**
+- [x] **P1** 互拷 + 追加（autorename）← **完成 2026-07-31**
 - [ ] **P2** 嵌套 / 加密 / 分卷（未排期）
 
 ### Spike / 门禁台账
@@ -173,8 +173,8 @@
 | 项 | 时机 | 记录位置 |
 |----|------|----------|
 | `explorasa-vfs` crate 骨架 | V1 开工前 | 根 `Cargo.toml` workspace |
-| sevenz crate 选型 | S3 开工前 ≤2 天 | 本文件 + RFC §后端选型 |
-| RAR license | S4 开工前 | TASK_TRACKING |
+| sevenz crate 选型 | S3 开工前 ≤2 天 | **选用 `sevenz-rust2` 0.19.4 · Apache-2.0 · 2026-07-31** |
+| RAR license | S4 开工前 | **选用 `rars` 0.4.7 · MIT OR Apache-2.0 · 纯 Rust · 2026-07-31** |
 
 ---
 

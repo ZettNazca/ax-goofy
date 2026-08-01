@@ -44,4 +44,9 @@ run("pnpm", [
   env: { ...process.env, E2E_TEST: "1" },
 });
 
+console.log("== RFC-019 e2e:tauri — archive VFS J1–J7 (mock shell) ==");
+run("pnpm", ["exec", "playwright", "test", "e2e/archive-virtual-path.spec.ts"], {
+  env: { ...process.env, E2E_TEST: "1" },
+});
+
 console.log("e2e:tauri OK");
