@@ -34,3 +34,6 @@ playwright-report/
 playwright/.cache/
 .playwright-mcp/
 __pycache__
+
+# Local visual brainstorming sessions
+.superpowers/
