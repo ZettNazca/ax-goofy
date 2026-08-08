@@ -89,6 +89,23 @@ describe("checkForAppUpdates", () => {
     expect(mockRelaunch).toHaveBeenCalled();
   });
 
+  it("uses approved display name in update confirmation", async () => {
+    const update = {
+      version: "9.9.9",
+      body: "notes",
+      downloadAndInstall: jest.fn(),
+    };
+    mockCheck.mockResolvedValue(update as never);
+    mockAsk.mockResolvedValue(false);
+
+    await checkForAppUpdates();
+
+    expect(mockAsk).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ title: "双域 · Explorasa 更新" })
+    );
+  });
+
   it("silent mode does not message when up to date", async () => {
     mockCheck.mockResolvedValue(null);
     await checkForAppUpdates({ silent: true });

@@ -177,7 +177,7 @@ pub fn build_app_menu(app: &AppHandle<Wry>) -> Result<tauri::menu::Menu<Wry>, ta
     #[cfg(target_os = "macos")]
     let menu = {
         let app_file = build_file_menu_items_for_app_menu(app)?;
-        let app_submenu = SubmenuBuilder::new(app, "Explorasa")
+        let app_submenu = SubmenuBuilder::new(app, "双域 · Explorasa")
             .about(None)
             .separator()
             .item(&app_file.new_tab)

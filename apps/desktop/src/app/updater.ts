@@ -1,5 +1,6 @@
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { APP_VERSION, UPDATER_CHECK_INTERVAL_MS } from "../constants/release";
+import { APP_DISPLAY_NAME } from "../constants/brand";
 import {
   checkForUpdate,
   downloadAndInstallUpdate,
@@ -27,7 +28,7 @@ export const promptAndInstallUpdate = async (
   const yes = await ask(
     `发现新版本 ${update.version}（当前 ${APP_VERSION}）。\n\n${formatReleaseNotes(update)}\n\n是否现在更新？`,
     {
-      title: "Explorasa 更新",
+      title: `${APP_DISPLAY_NAME} 更新`,
       kind: "info",
       okLabel: "更新",
       cancelLabel: "稍后",

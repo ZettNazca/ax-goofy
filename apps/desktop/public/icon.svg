@@ -1,57 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none" role="img" aria-label="Explorasa">
-  <!-- macOS Dock icon: dark base + luminous dual-pane glyph -->
-  <defs>
-    <linearGradient id="bg" x1="180" y1="120" x2="844" y2="904" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#1e3a5f"/>
-      <stop offset="0.45" stop-color="#0f766e"/>
-      <stop offset="1" stop-color="#042f2e"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.35" cy="0.28" r="0.72">
-      <stop offset="0" stop-color="#5eead4" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="pane" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f0fdfa"/>
-      <stop offset="1" stop-color="#99f6e4"/>
-    </linearGradient>
-    <filter id="paneShadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.35"/>
-    </filter>
-  </defs>
-
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <rect width="1024" height="1024" fill="url(#glow)"/>
-
-  <g filter="url(#paneShadow)">
-    <!-- Split panes -->
-    <rect x="148" y="248" width="340" height="528" rx="52" fill="url(#pane)"/>
-    <rect x="536" y="248" width="340" height="528" rx="52" fill="url(#pane)"/>
-
-    <!-- Splitter -->
-    <rect x="496" y="288" width="32" height="448" rx="16" fill="#0d9488" fill-opacity="0.35"/>
-
-    <!-- Left list -->
-    <g fill="#0f766e">
-      <rect x="188" y="320" width="260" height="44" rx="22" fill-opacity="0.92"/>
-      <rect x="188" y="400" width="210" height="44" rx="22" fill-opacity="0.68"/>
-      <rect x="188" y="480" width="236" height="44" rx="22" fill-opacity="0.46"/>
-    </g>
-
-    <!-- Right list (mirror TC dual list, not grid) -->
-    <g fill="#0f766e">
-      <rect x="576" y="320" width="260" height="44" rx="22" fill-opacity="0.92"/>
-      <rect x="576" y="400" width="210" height="44" rx="22" fill-opacity="0.68"/>
-      <rect x="576" y="480" width="236" height="44" rx="22" fill-opacity="0.46"/>
-    </g>
-
-    <!-- Transfer chevron -->
-    <path
-      d="M488 512h32M504 496l16 16-16 16"
-      stroke="#ffffff"
-      stroke-opacity="0.85"
-      stroke-width="14"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none" role="img" aria-label="双域 · Explorasa">
+  <rect x="112" y="112" width="800" height="800" rx="192" fill="#071718"/>
+  <rect x="170" y="238" width="300" height="548" rx="64" fill="#0e5c5a"/>
+  <rect x="554" y="238" width="300" height="548" rx="64" fill="#74d9cc"/>
+  <rect x="488" y="270" width="48" height="484" rx="24" fill="#ffdf92"/>
+  <path d="M230 352h180M230 444h180M230 536h132" stroke="#d7fffa" stroke-opacity=".72" stroke-width="42" stroke-linecap="round"/>
+  <path d="M614 352h180M614 444h180M614 536h132" stroke="#093735" stroke-opacity=".72" stroke-width="42" stroke-linecap="round"/>
 </svg>

@@ -4,6 +4,18 @@ import { render, screen } from "@testing-library/react";
 import CustomTitleBar from "../CustomTitleBar";
 
 describe("CustomTitleBar", () => {
+  it("renders approved display name", () => {
+    render(
+      <CustomTitleBar
+        isDark
+        onThemeToggle={() => {}}
+        onOpenSettings={() => {}}
+      />
+    );
+
+    expect(screen.getByText("双域 · Explorasa")).toBeVisible();
+  });
+
   it("exposes data-tauri-drag-region for window dragging", () => {
     render(
       <CustomTitleBar

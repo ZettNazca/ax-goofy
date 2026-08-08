@@ -1,9 +1,8 @@
 import React, { useCallback } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { APP_DISPLAY_NAME } from "../constants/brand";
 import { CUSTOM_TITLE_BAR_HEIGHT_PX } from "./titleBarConstants";
 import TitleBarActions, { type TitleBarActionsProps } from "./TitleBarActions";
-
-const APP_TITLE = "Explorasa";
 
 const isTauriRuntime = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -50,7 +49,7 @@ const CustomTitleBar: React.FC<CustomTitleBarProps> = ({
         data-tauri-drag-region
         className="pointer-events-none text-sm font-semibold"
       >
-        {APP_TITLE}
+        {APP_DISPLAY_NAME}
       </span>
       <TitleBarActions
         isDark={isDark}
