@@ -5,6 +5,7 @@ mod menu;
 
 use cli_args::{handle_second_instance, parse_cli_paths, take_pending_cli_paths, PendingCliPaths};
 
+use commands::dir_watch_commands::{sync_current_dir_watches, DirWatchHandle};
 use commands::archive_commands::{compress_files, extract_archive, list_archive};
 use commands::vfs_commands::{execute_vfs_operation, get_vfs_capabilities, list_vfs, plan_vfs_operation};
 use commands::bookmark_commands::{
@@ -79,6 +80,8 @@ pub fn run() {
 
             macos_window::configure_main_window_title_bar(app);
 
+            app.manage(DirWatchHandle::spawn(app.handle().clone()));
+
             let cwd = std::env::current_dir().unwrap_or_default();
             let startup_paths =
                 parse_cli_paths(&std::env::args().collect::<Vec<_>>(), Path::new(&cwd));
@@ -148,6 +151,7 @@ pub fn run() {
             remote_upload,
             remote_download,
             take_pending_cli_paths,
+            sync_current_dir_watches,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

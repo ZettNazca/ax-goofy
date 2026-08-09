@@ -50,6 +50,7 @@ sha2 = "0.10"
 suppaftp = { version = "6", features = ["native-tls"] }
 bzip2 = "0.5"
 xz2 = "0.1"
+notify = "7"
 ssh2 = "0.9"
 tempfile = "3"
 

@@ -38,6 +38,7 @@ import {
   onSearchProgress,
 } from "./api/search-bridge";
 import { useFileOps } from "./hooks/useFileOps";
+import { useCurrentDirectoryWatch } from "./hooks/useCurrentDirectoryWatch";
 import {
   FILE_PANE_DROP_COMMIT_EVENT,
   applyFilePaneDropCommit,
@@ -217,6 +218,15 @@ const App: React.FC = () => {
   // 目录同步状态
   const syncState = useAppSelector((state) => state.sync);
   const pane1Path = useAppSelector((state) => selectActiveTabPath(state, 1));
+
+  const fileOpsBusy =
+    Object.keys(activeOps).length > 0 || conflict != null;
+
+  useCurrentDirectoryWatch({
+    pane0Path,
+    pane1Path,
+    fileOpsBusy,
+  });
 
   const { handleOpenFolder, handleSaveAs } = useNativeDialogs({
     focusedPaneIndex,

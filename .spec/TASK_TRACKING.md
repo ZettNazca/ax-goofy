@@ -17,6 +17,7 @@
 | RFC-033 | 🔨 进行中 | 见 **§ RFC-033** |
 | RFC-034 | 🔨 进行中 | 见 **§ RFC-034** |
 | RFC-035 | ✅ 完成 | 见 **§ RFC-035**；归档于 `.spec/rfc/completed/` |
+| RFC-036 | 🔨 进行中 | 见 **§ RFC-036** |
 | RFC-019 | ✅ P1 | P2 未排期 |
 
 ---
@@ -35,6 +36,23 @@
 - [x] 检查 32px / 256px 资源可读性，运行桌面 Jest 与构建配置验证
 
 > `tauri:build` 已编译并生成 `.app`、`.dmg`、updater `.app.tar.gz`；最终 updater 签名因本地缺 `TAURI_SIGNING_PRIVATE_KEY` 退出，归 RFC-033 发布门禁，不阻塞 RFC-035。
+
+---
+
+## RFC-036: Current Directory External Refresh
+
+**状态**: 🔨 进行中（与 `ROADMAP.md` 一致）  
+**规格**: `.spec/rfc/036-current-directory-external-refresh.md`
+
+### 检查清单
+
+- [x] Rust `notify` + `dir_watch_commands.rs`（路径切换 drop 旧 watcher）
+- [x] `sync_current_dir_watches` / `current-dir-changed` 事件
+- [x] 前端 `useCurrentDirectoryWatch` + `resolveWatchableDirPath`
+- [x] `App.tsx` 接入；`fileOpsBusy` 门控
+- [x] Jest `watchableDirPath.test.ts` + Rust `dir_watch_commands` 单测
+- [ ] macOS Tauri 真壳手测（外部 touch/rm、换目录后旧路径不刷新）
+- [ ] 合入 main
 
 ---
 

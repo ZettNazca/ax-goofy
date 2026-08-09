@@ -3,7 +3,7 @@
 > 简体中文 | [English](README.en.md)
 
 **冲刺台账**：详细勾选与日期见 [`TASK_TRACKING.md`](./TASK_TRACKING.md)。  
-**RFC 规格（进行中）**：`.spec/rfc/NNN-*.md`（当前 RFC-017～022、025～030、033）  
+**RFC 规格（进行中）**：`.spec/rfc/NNN-*.md`（当前 RFC-017～022、025～030、033、034、036）  
 **RFC 规格（已结案）**：`.spec/rfc/completed/NNN-*.md`（RFC-001～016、023、024、031、032）
 
 更新任一文件时，请 **同步 RFC 状态（✅ / 🔨 / ⏳）**，避免与下表漂移。
@@ -46,6 +46,7 @@
 | Phase 8 | RFC-033 | Auto-Updater & GitHub Release Pipeline | 🔨 进行中 | macOS/Linux 优先；CI 签名 + GitHub Releases |
 | Phase 6 | RFC-034 | Drag-and-Drop Shift-to-Move Modifier Parity | 🔨 进行中 | 拖拽起拖判定与 Shift 放下修饰键识别 |
 | Phase 8 | RFC-035 | Brand Identity: 双域 · Explorasa | ✅ 完成 | 图标与用户可见名称已交付；内部身份保持 Explorasa；签名门禁属 RFC-033 |
+| Phase 6 | RFC-036 | Current Directory External Refresh | 🔨 进行中 | 仅 watch 两窗格当前本地目录；外部增删改自动刷新 |
 
 
 ## TC Parity 缺口映射（RFC-016～030）
@@ -106,7 +107,8 @@
 | 4 | **RFC-017 P0** | 重复文件查找 → 批量删除工作流 | ⏳ |
 | 5 | **RFC-022 P2** | 窗格/标签间拖放复制·移动 | 🔨 **窗格间已落地**；标签间 ⏳ |
 | 6 | **RFC-034** | Shift 拖放修饰键与起拖判定修复 | 🔨 进行中 |
-| 7 | **RFC-028** | 目录↔ZIP 同步、空目录同步（依赖 RFC-019 **P1**） | ⏳ |
+| 7 | **RFC-036** | 当前目录外部 fs 变更自动刷新 | 🔨 进行中 |
+| 8 | **RFC-028** | 目录↔ZIP 同步、空目录同步（依赖 RFC-019 **P1**） | ⏳ |
 
 **已知缺口（无独立 RFC，并入上表或 RFC-022）**
 
