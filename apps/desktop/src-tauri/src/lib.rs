@@ -32,7 +32,7 @@ use commands::user_commands::{load_user_commands, save_user_commands};
 use commands::viewer_commands::{
     get_file_metadata, open_with_default, read_file_hex, read_file_text,
 };
-use explorasa_core_ops::OpStrategyRegistry;
+use goofy_core_ops::OpStrategyRegistry;
 use menu::{build_app_menu, emit_menu_action_if_known, install_file_op_global_shortcuts};
 use std::path::Path;
 use std::sync::Mutex;

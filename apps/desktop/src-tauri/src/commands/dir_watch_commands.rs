@@ -198,4 +198,69 @@ mod tests {
         assert!(!is_local_watch_target("remote://sess/home"));
         assert!(is_local_watch_target("/Users/me/Documents"));
     }
+
+    #[test]
+    fn watcher_detects_direct_child_and_drops_old_dir_on_switch() {
+        let dir_a = tempfile::tempdir().unwrap();
+        let dir_b = tempfile::tempdir().unwrap();
+        let dir_a_canon = dir_a.path().canonicalize().unwrap();
+        let dir_b_canon = dir_b.path().canonicalize().unwrap();
+
+        let (fs_tx, fs_rx) = mpsc::channel();
+        let mut pane_paths: [Option<PathBuf>; 2] = [None, None];
+        let mut watchers: [Option<RecommendedWatcher>; 2] = [None, None];
+
+        update_pane_watch(
+            0,
+            Some(dir_a_canon.to_string_lossy().to_string()),
+            &fs_tx,
+            &mut pane_paths,
+            &mut watchers,
+        );
+        assert!(watchers[0].is_some());
+        assert_eq!(pane_paths[0].as_deref(), Some(dir_a_canon.as_path()));
+
+        std::fs::write(dir_a_canon.join("new.txt"), "hello").unwrap();
+
+        let deadline = Instant::now() + Duration::from_millis(2500);
+        let mut matched = false;
+        while Instant::now() < deadline {
+            match fs_rx.recv_timeout(Duration::from_millis(150)) {
+                Ok(Ok(event)) => {
+                    if event
+                        .paths
+                        .iter()
+                        .any(|p| is_listing_change_for_dir(&dir_a_canon, p))
+                    {
+                        matched = true;
+                        break;
+                    }
+                }
+                Ok(Err(_)) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        assert!(matched, "expected direct-child fs event for dir_a");
+
+        update_pane_watch(
+            0,
+            Some(dir_b_canon.to_string_lossy().to_string()),
+            &fs_tx,
+            &mut pane_paths,
+            &mut watchers,
+        );
+        assert!(watchers[0].is_some());
+        assert_eq!(pane_paths[0].as_deref(), Some(dir_b_canon.as_path()));
+        while fs_rx.try_recv().is_ok() {}
+
+        update_pane_watch(
+            0,
+            Some("remote://s1/home".to_string()),
+            &fs_tx,
+            &mut pane_paths,
+            &mut watchers,
+        );
+        assert!(watchers[0].is_none());
+        assert!(pane_paths[0].is_none());
+    }
 }

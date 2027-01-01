@@ -16,9 +16,9 @@ import {
   FileCompareView,
   SettingsDialog,
   ConnectDialog,
-} from "@explorasa/ui";
-import type { ConnectDialogConfig, SearchDialogOptions, DirCompareOptions, SettingsTheme, SettingsColorRule } from "@explorasa/ui";
-import "@explorasa/ui/styles";
+} from "@goofy/ui";
+import type { ConnectDialogConfig, SearchDialogOptions, DirCompareOptions, SettingsTheme, SettingsColorRule } from "@goofy/ui";
+import "@goofy/ui/styles";
 import "./App.scss";
 import FilePane from "./components/FilePane";
 import AppShell from "./components/AppShell";
@@ -147,7 +147,7 @@ import {
   effectiveDir,
   getLastSessionPath,
   resolveBootstrapPath,
-} from "@explorasa/file-ops";
+} from "@goofy/file-ops";
 import { loadPersistedTabs } from "./app/tabPersistence";
 import { triggerFilePaneCommand } from "./app/filePaneCommandBridge";
 import { applyMenuAction } from "./app/menuActions";
