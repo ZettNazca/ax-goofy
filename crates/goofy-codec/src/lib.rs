@@ -2108,7 +2108,8 @@ pub fn diff(
     let l_rand = matches!(left_info.format, Format::Tar | Format::Zip);
     let r_rand = matches!(right_info.format, Format::Tar | Format::Zip);
     let fast_ran = !pairs.is_empty()
-        && ((l_ctar && r_ctar) || (l_ctar && r_rand) || (r_ctar && l_rand) || (l_rand && r_rand));
+        && (l_ctar || l_rand)
+        && (r_ctar || r_rand);
 
     if fast_ran {
         let mut ctx = DiffExecCtx {
