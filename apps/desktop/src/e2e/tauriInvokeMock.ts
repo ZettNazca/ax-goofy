@@ -58,10 +58,7 @@ function mockPlanVfsOperation(args?: Record<string, unknown>) {
     };
   }
 
-  return {
-    kind: "unsupported" as const,
-    reason: "E2E mock: 非归档操作未模拟",
-  };
+  return { kind: "fileOps" as const, sources, dest };
 }
 
 /**
