@@ -1,5 +1,5 @@
 /** GitHub 仓库（与 site 下载链接一致） */
-export const GITHUB_REPO = "systembugtj/explorasa-react" as const;
+export const GITHUB_REPO = "commandotj/goofy-explorasa" as const;
 
 /** Tauri updater 静态清单 URL（GitHub Releases latest） */
 export const UPDATER_MANIFEST_URL =

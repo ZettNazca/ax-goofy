@@ -24,24 +24,23 @@ pnpm exec tauri signer generate -w ~/.tauri/goofy.key -p "" -f --ci
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 私钥密码（无密码可留空） |
 | `APPLE_CERTIFICATE` | Base64 `.p12`（macOS 代码签名） |
 | `APPLE_CERTIFICATE_PASSWORD` | 证书密码 |
-| `APPLE_SIGNING_IDENTITY` | 如 `Developer ID Application: …` |
 | `APPLE_ID` | Apple ID（公证） |
 | `APPLE_PASSWORD` | App-specific password 或 API key |
-| `APPLE_TEAM_ID` | Team ID |
 
-Linux job 仅需 `TAURI_SIGNING_*`。
+签名身份与 Team ID 固定写在 `release.yml`（`Developer ID Application: Peng Li (7989A7T39X)`）。
 
 ## 发版
 
 1. 将 `apps/desktop/package.json`、`src-tauri/Cargo.toml`、`tauri.conf.json`、`src/constants/release.ts` 中版本号 bump 为同一 SemVer。
-2. 提交并打 tag：
+2. 通过 PR 合入 `main`（`main` 受保护），在 `main` 上打 tag：
 
 ```bash
+git switch main && git pull
 git tag v2.2.0
 git push origin v2.2.0
 ```
 
-3. `.github/workflows/release.yml` 构建 macOS / Linux 产物并创建 GitHub Release（含 `latest.json`）。
+3. `.github/workflows/release.yml` 构建 macOS（arm64 与 x86_64）产物，签名、公证并创建**草稿** GitHub Release（含 `latest.json`）；检查后手动发布。
 4. 用**上一版本**客户端：设置 → 检查更新，验证安装与重启。
 
 ## 本地签名构建（可选）
@@ -52,4 +51,4 @@ export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
 pnpm --filter @goofy/desktop run tauri:build
 ```
 
-产物含 `.sig` 与 updater bundle（macOS `.app.tar.gz`、Linux `.AppImage`）。
+产物含 `.sig` 与 updater bundle（macOS `.app.tar.gz`）。

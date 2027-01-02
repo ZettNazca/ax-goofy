@@ -24,7 +24,7 @@ const App = () => {
             <h2>Download</h2>
             <p>
                 Check the{" "}
-                <a href="https://github.com/systembugtj/explorasa-react/releases">
+                <a href="https://github.com/commandotj/goofy-explorasa/releases">
                     Releases
                 </a>{" "}
                 page for the latest builds.
