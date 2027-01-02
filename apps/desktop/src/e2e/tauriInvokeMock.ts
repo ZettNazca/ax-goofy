@@ -58,10 +58,7 @@ function mockPlanVfsOperation(args?: Record<string, unknown>) {
     };
   }
 
-  return {
-    kind: "unsupported" as const,
-    reason: "E2E mock: 非归档操作未模拟",
-  };
+  return { kind: "fileOps" as const, sources, dest };
 }
 
 /**
@@ -118,6 +115,8 @@ export async function e2eInvoke<T>(
     case "plan_vfs_operation":
       return mockPlanVfsOperation(args) as T;
     case "extract_archive":
+      return undefined as T;
+    case "sync_current_dir_watches":
       return undefined as T;
     default:
       return undefined as T;

@@ -1,67 +1,69 @@
-# RFC-033: GitHub Release & Desktop Auto-Update
+# RFC-033: signed and notarized macOS release on v* tags. Tags must point at main.
+name: Release
 
 on:
-  workflow_dispatch:
   push:
     tags:
       - "v*"
 
 jobs:
-  publish-tauri:
+  macos:
     permissions:
       contents: write
     strategy:
       fail-fast: false
+      # One at a time: both builds update the same latest.json.
+      max-parallel: 1
       matrix:
         include:
-          - platform: macos-latest
-            args: --target aarch64-apple-darwin
-          - platform: macos-latest
-            args: --target x86_64-apple-darwin
-          - platform: ubuntu-22.04
-            args: ""
+          - runner: macos-latest
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
 
-    runs-on: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      APPLE_SIGNING_IDENTITY: "Developer ID Application: Peng Li (7989A7T39X)"
+      APPLE_TEAM_ID: 7989A7T39X
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - name: Tag must be on main and match the app version
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          APP_VERSION=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          [ "v$APP_VERSION" = "$GITHUB_REF_NAME" ] || {
+            echo "::error::tag $GITHUB_REF_NAME != tauri.conf.json version $APP_VERSION"; exit 1; }
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Signing secrets must exist
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+        run: |
+          for name in TAURI_SIGNING_PRIVATE_KEY APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::secret $name is missing"; exit 1; }
+          done
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: "pnpm"
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
-      - name: Rust target
-        if: matrix.platform == 'macos-latest'
-        run: rustup target add ${{ contains(matrix.args, 'aarch64') && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}
+      - run: pnpm install --frozen-lockfile
 
-      - name: Install Linux dependencies
-        if: matrix.platform == 'ubuntu-22.04'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Verify tag matches tauri version
-        shell: bash
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          APP_VERSION=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
-          if [ "$TAG" != "$APP_VERSION" ]; then
-            echo "Tag version ($TAG) != tauri.conf.json version ($APP_VERSION)"
-            exit 1
-          fi
-
-      - name: Build and release
+      - name: Build, sign, notarize and draft the release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -69,16 +71,21 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: apps/desktop
           tagName: ${{ github.ref_name }}
-          releaseName: "Explorasa ${{ github.ref_name }}"
+          releaseName: "Goofy ${{ github.ref_name }}"
           releaseBody: "See the assets to download and install this version."
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
-          args: ${{ matrix.args }}
+          args: --target ${{ matrix.target }}
+
+      - name: Verify signature and notarization
+        run: |
+          APP="target/${{ matrix.target }}/release/bundle/macos/Goofy.app"
+          codesign --verify --deep --strict "$APP"
+          spctl --assess --type execute --verbose "$APP"
+          xcrun stapler validate "$APP"
