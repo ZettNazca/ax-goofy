@@ -8,9 +8,9 @@ const App = () => {
                 padding: "4rem 1rem",
             }}
         >
-            <h1>Explorasa</h1>
+            <h1>Goofy</h1>
             <p>
-                A modern Total Commander alternative built with{" "}
+                A dual-pane file manager for fast, deliberate work with real files. Built with{" "}
                 <strong>Tauri + React</strong>.
             </p>
             <h2>Features</h2>
@@ -24,7 +24,7 @@ const App = () => {
             <h2>Download</h2>
             <p>
                 Check the{" "}
-                <a href="https://github.com/systembugtj/explorasa-react/releases">
+                <a href="https://github.com/commandotj/goofy-explorasa/releases">
                     Releases
                 </a>{" "}
                 page for the latest builds.

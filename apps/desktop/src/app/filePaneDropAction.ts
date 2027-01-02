@@ -18,7 +18,7 @@ import {
 
 const FILE_PANE_0_TEST_ID = "file-pane-0";
 const FILE_PANE_1_TEST_ID = "file-pane-1";
-const FILE_PANE_DRAG_HOVER_EVENT = "explorasa:file-pane-drag-hover";
+const FILE_PANE_DRAG_HOVER_EVENT = "goofy:file-pane-drag-hover";
 const DRAG_SESSION_CLEANUP_MS = 500;
 /** dragend 兜底须晚于 drop */
 const DRAGEND_COMMIT_DEFER_MS = 50;

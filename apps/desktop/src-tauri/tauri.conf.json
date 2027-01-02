@@ -1,8 +1,8 @@
 {
     "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
-    "productName": "Explorasa",
+    "productName": "Goofy",
     "version": "2.1.0",
-    "identifier": "com.explorasa.filemanager",
+    "identifier": "me.systembug.goofy",
     "build": {
         "frontendDist": "../dist",
         "devUrl": "http://localhost:1422",
@@ -18,7 +18,7 @@
     "app": {
         "windows": [
             {
-                "title": "双域 · Explorasa",
+                "title": "Goofy",
                 "label": "main",
                 "width": 1200,
                 "height": 800,
@@ -54,9 +54,9 @@
     },
     "plugins": {
         "updater": {
-            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUzMDk2MzBBRTIzODU4RjQKUldUMFdEamlDbU1KVXdpakRCT3Z0aXlYWUVibkRZcHIrOFcyUi92a0JqOHVaSmZoQUJ5dDI1cVIK",
+            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRFMzBCM0JDRUQ1OTM3MkMKUldRc04xbnR2TE13VGhpejFsU0hIbXdENW5ZOEJZeFpmNTlCTDNYWmtqTnlqcG9sLzVDMXJaYlIK",
             "endpoints": [
-                "https://github.com/systembugtj/explorasa-react/releases/latest/download/latest.json"
+                "https://github.com/commandotj/goofy-explorasa/releases/latest/download/latest.json"
             ]
         }
     }

@@ -281,13 +281,13 @@ export function ResizableTable<T extends object>({
                             let rowCls = "tr flex ";
                             if (isCursorRow && isSelected) {
                                 rowCls +=
-                                    "bg-teal-200 dark:bg-teal-800/50 border-l-4 border-teal-500 dark:border-teal-400 font-semibold";
+                                    "bg-teal-200 dark:bg-teal-800/50 ring-1 ring-inset ring-teal-600 dark:ring-teal-300 font-semibold";
                             } else if (isCursorRow) {
                                 rowCls +=
-                                    "bg-teal-100/70 dark:bg-teal-900/40 border-l-4 border-teal-500 dark:border-teal-400";
+                                    "bg-teal-100/70 dark:bg-teal-900/40 ring-1 ring-inset ring-teal-600 dark:ring-teal-300";
                             } else if (isSelected) {
                                 rowCls +=
-                                    "bg-blue-100 dark:bg-blue-900/40 border-l-4 border-blue-400 dark:border-blue-500 font-semibold";
+                                    "bg-blue-100 dark:bg-blue-900/40 ring-1 ring-inset ring-blue-600 dark:ring-blue-400 font-semibold";
                             } else {
                                 rowCls +=
                                     "hover:bg-gray-50 dark:hover:bg-gray-800";
